@@ -1,0 +1,17 @@
+SỔ CHI TIÊU – BẢN APP RIÊNG (chạy không cần mạng)
+
+1) Tạo tài khoản miễn phí ở https://github.com (bỏ qua nếu đã có).
+2) Bấm dấu + góc trên → New repository → đặt tên: so-chi-tieu → chọn Public → Create repository.
+3) Trong trang vừa tạo, bấm "uploading an existing file".
+   Giải nén file zip, kéo thả TẤT CẢ những gì bên trong thư mục so-chi-tieu-app
+   (index.html, sw.js, local-shim.js, manifest.webmanifest, thư mục icons, thư mục tess) vào → bấm Commit changes.
+4) Vào Settings → Pages → phần Branch chọn "main" và "/ (root)" → Save.
+   Đợi 1–2 phút, link app sẽ là: https://TÊN-GITHUB-CỦA-BẠN.github.io/so-chi-tieu/
+5) Trên điện thoại, mở link đó bằng Chrome → bấm ⋮ → "Cài đặt ứng dụng" (hoặc "Thêm vào màn hình chính").
+6) Mở app 1 lần khi có mạng, chờ khoảng 10 giây cho app tải hết. Từ đó về sau dùng được cả khi không có mạng.
+
+LƯU Ý QUAN TRỌNG
+- Dữ liệu chỉ nằm trong điện thoại. Vào Cài đặt → "Gửi file sao lưu" thường xuyên (gửi qua Zalo "Cloud của tôi" hoặc Drive).
+- Đổi máy: cài app ở máy mới → Cài đặt → "Mở file sao lưu để khôi phục".
+- Không xóa dữ liệu duyệt web của Chrome cho trang này, vì sẽ mất dữ liệu nếu chưa sao lưu.
+- Mã nguồn app để công khai trên GitHub, nhưng dữ liệu chi tiêu của bạn KHÔNG nằm trên đó.
