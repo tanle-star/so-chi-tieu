@@ -84,6 +84,23 @@ button.ht:active{background:var(--soft)}
 .mo2 .cap{position:absolute;left:10px;right:10px;bottom:10px;display:flex;justify-content:space-between;align-items:center;gap:6px;background:rgba(0,0,0,.55);backdrop-filter:blur(6px);color:#fff;border-radius:999px;padding:6px 12px;font-size:13px}
 .mo2 .cap b{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .mo2 .cap small{font-weight:700;white-space:nowrap}
+.nb.mid{color:var(--ink)}
+.mbub{width:46px;height:46px;border-radius:50%;background:var(--acc);color:var(--onacc);display:grid;place-items:center;margin-top:-18px;box-shadow:0 4px 12px rgba(0,0,0,.18);border:3px solid var(--card)}
+.mbub svg{width:22px;height:22px}
+.nb.mid[aria-current=page] .mbub{outline:2px solid var(--acc);outline-offset:2px}
+.shut{display:flex;align-items:center;gap:14px;background:var(--card);border-radius:22px;padding:14px 16px;margin-top:14px}
+.shut small{display:block}
+.shutter{flex:none;width:68px;height:68px;border-radius:50%;border:4px solid var(--acc);background:var(--card);display:grid;place-items:center;padding:0;cursor:pointer}
+.shutter span{width:50px;height:50px;border-radius:50%;background:var(--acc);display:block}
+.shutter:active span{transform:scale(.9)}
+.mday{display:flex;justify-content:space-between;align-items:baseline;margin:22px 4px 8px;font-size:15px}
+.mfeed{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.mfeed .mo3:only-child{grid-column:1/-1;max-width:420px}
+.mo3{position:relative;aspect-ratio:1;border:0;padding:0;border-radius:24px;overflow:hidden;background:var(--soft);cursor:pointer;box-shadow:0 3px 10px rgba(0,0,0,.1)}
+.mo3 img{width:100%;height:100%;object-fit:cover;display:block}
+.mo3 .cap{position:absolute;left:8px;right:8px;bottom:8px;display:flex;justify-content:space-between;gap:6px;background:rgba(0,0,0,.55);backdrop-filter:blur(6px);color:#fff;border-radius:999px;padding:5px 10px;font-size:12px}
+.mo3 .cap b{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mo3 .cap small{font-weight:700;white-space:nowrap}
 .moempty{width:100%;margin-top:12px;border:2px dashed var(--line);background:var(--card);border-radius:26px;padding:22px 16px;display:grid;justify-items:center;gap:4px;color:var(--ink);font:inherit;cursor:pointer;text-align:center}
 .moempty span{font-size:34px}
 .moempty small{color:var(--mut);font-size:13px}
@@ -115,10 +132,10 @@ button.ht:active{background:var(--soft)}
 .isec{font-size:14px;font-weight:600;margin:16px 0 4px}
 body[data-view=home] .lblrow,body[data-view=home] .big,body[data-view=home] #accline{display:none}
 body[data-view=home] .top{padding-top:14px}
-body[data-view=home] .mrow,body[data-view=funds] .mrow,body[data-view=set] .mrow{display:none}
+body[data-view=home] .mrow,body[data-view=funds] .mrow,body[data-view=set] .mrow,body[data-view=moments] .mrow{display:none}
 body:not([data-view=stats]) .big{font-size:30px;margin:0 0 4px}
-body[data-view=home] #subline,body[data-view=set] #subline,body[data-view=list] #subline,body[data-view=stats] #subline{display:none}
-body[data-view=set] #accline{display:none}
+body[data-view=home] #subline,body[data-view=set] #subline,body[data-view=list] #subline,body[data-view=moments] #subline{display:none}
+body[data-view=set] #accline,body[data-view=moments] #accline,body[data-view=moments] .lblrow,body[data-view=moments] .big{display:none}
 .mrow{display:flex;align-items:center;gap:2px;margin-left:-12px}
 .mbtn{background:none;border:0;width:44px;height:44px;font-size:22px;color:var(--mut);border-radius:50%}
 .mlabel{font-weight:600;font-size:15px}
@@ -200,29 +217,11 @@ body[data-view=set] #accline{display:none}
   <div class="card due" id="remind" hidden></div>
   <div class="card due" id="due" hidden></div>
   <div id="wishHome"></div>
-  <div id="momentBox"></div>
   <h3 class="sec">Hôm nay đã ghi <span class="mut num" id="todaySum"></span></h3>
   <div class="card txs" id="todayList"></div>
 </section>
 
-<section id="v-stats" hidden>
-  <div class="card">
-    <div class="two">
-      <div><span>Thu</span><b class="num" id="sThu">0 đ</b></div>
-      <div><span>Chi</span><b class="num" id="sChi">0 đ</b></div>
-      <div><span>Dư</span><b class="num" id="sNet">0 đ</b></div>
-    </div>
-    <div class="note" id="cmp"></div>
-    <div class="note" id="lam"></div>
-    <div id="budget"></div>
-  </div>
-  <h3 class="sec">Chi theo mục</h3>
-  <div class="card" id="catBars"></div>
-  <h3 class="sec">Chi 6 tháng gần đây</h3>
-  <div class="card"><div class="vb" id="moBars"></div></div>
-  <h3 class="sec">Gần đây</h3>
-  <div class="card txs" id="recent"></div>
-</section>
+
 
 <style>
 .search{width:100%;font-size:16px;padding:12px 16px;border:0;border-radius:14px;background:var(--card);margin-top:12px;min-height:48px}
@@ -252,6 +251,30 @@ body[data-view=set] #accline{display:none}
   <div class="chips" id="lf"></div>
   <div class="ltotal" id="lTotal"></div>
   <div class="card" id="listBody"></div>
+</section>
+
+<section id="v-stats" hidden>
+  <h3 class="sec" style="margin-top:30px;font-size:18px">📊 Thống kê tháng</h3>
+  <div class="card">
+    <div class="two">
+      <div><span>Thu</span><b class="num" id="sThu">0 đ</b></div>
+      <div><span>Chi</span><b class="num" id="sChi">0 đ</b></div>
+      <div><span>Dư</span><b class="num" id="sNet">0 đ</b></div>
+    </div>
+    <div class="note" id="cmp"></div>
+    <div class="note" id="lam"></div>
+    <div id="budget"></div>
+  </div>
+  <h3 class="sec">Chi theo mục</h3>
+  <div class="card" id="catBars"></div>
+  <h3 class="sec">Chi 6 tháng gần đây</h3>
+  <div class="card"><div class="vb" id="moBars"></div></div>
+  <div class="card txs" id="recent" hidden></div>
+</section>
+
+<section id="v-moments" hidden>
+  <div class="shut"><button type="button" class="shutter" id="momentShoot" aria-label="Chụp món vừa chi"><span></span></button><div><b>Chụp món vừa chi</b><small class="mut">Chụp xong nhập số tiền rồi Lưu là ảnh vào đây</small></div></div>
+  <div id="momentFeed"></div>
 </section>
 
 <style>
@@ -308,7 +331,7 @@ textarea.inp{min-height:90px;resize:vertical;font-size:14px}
 <nav class="nav" aria-label="Chuyển trang"><div class="in">
   <button class="nb" data-v="home" aria-current="page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="5"/><path d="M12 8v8M8 12h8"/></svg>Nhập tiền</button>
   <button class="nb" data-v="list"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>Lịch</button>
-  <button class="nb" data-v="stats"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M5 20V11M12 20V5M19 20v-6"/></svg>Thống kê</button>
+  <button class="nb mid" data-v="moments"><span class="mbub"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg></span>Khoảnh khắc</button>
   <button class="nb" data-v="funds"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="18" height="14" rx="3"/><path d="M3 10h18M16 15h2"/></svg>Quỹ &amp; nợ</button>
   <button class="nb" data-v="set"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg>Cài đặt</button>
 </div></nav>
@@ -813,9 +836,21 @@ function rHome(){
   const td=today(),tl=txs.filter(t=>t.date===td);
   const chiT=tl.filter(t=>t.kind==='chi').reduce((a,t)=>a+(+t.amount||0),0);
   $('todaySum').textContent=chiT?'· chi '+fmt(chiT):'';
-  {const ph=tl.filter(t=>t.photo);
-   $('momentBox').innerHTML=ph.length?`<h3 class="sec">📸 Khoảnh khắc hôm nay <span class="mut">${ph.length} ảnh</span></h3><div class="moments">`+ph.map(t=>{const k=KIND[t.kind];return `<button type="button" class="mo2" data-id="${esc(t.id)}"><img src="${photoSrc(t.photo)}" alt="" loading="lazy"><span class="cap"><b>${esc(t.name||catName(t.kind,t.cat))}</b><small class="num">${k.s>0?'+':k.s<0?'−':''}${esc(fmt(t.amount))}</small></span></button>`}).join('')+'</div>':(book?'':`<h3 class="sec">📸 Khoảnh khắc hôm nay</h3><button type="button" class="moempty" id="momentCam"><span>📷</span><b>Chưa có ảnh nào hôm nay</b><small>Bấm để chụp món bạn vừa mua, rồi nhập số tiền và bấm Lưu</small></button>`);}
   $('todayList').innerHTML=tl.length?tl.map(t=>txRow(t,false)).join(''):`<p class="empty">Chưa ghi khoản nào hôm nay ✍️</p>`;
+}
+function rMoments(){
+  const ph=txs.filter(t=>t.photo);
+  if(!ph.length){$('momentFeed').innerHTML='<p class="empty" style="margin-top:24px">Chưa có khoảnh khắc nào 📭<br>Bấm nút tròn ở trên để chụp món đầu tiên nha.</p>';return}
+  let h='',last='';const shown=ph.slice(0,90);
+  for(const t of shown){
+    if(t.date!==last){last=t.date;const dayChi=txs.filter(x=>x.date===t.date&&x.kind==='chi').reduce((a,x)=>a+(+x.amount||0),0);
+      h+=(h?'</div>':'')+`<div class="mday"><b>${t.date===today()?'Hôm nay':WD[parseD(t.date).getDay()]+', '+esc(dm(t.date))}</b><span class="mut num">${dayChi?'chi '+esc(fmt(dayChi)):''}</span></div><div class="mfeed">`}
+    const k=KIND[t.kind];
+    h+=`<button type="button" class="mo3" data-id="${esc(t.id)}"><img src="${photoSrc(t.photo)}" alt="" loading="lazy"><span class="cap"><b>${esc(t.name||catName(t.kind,t.cat))}</b><small class="num">${k.s>0?'+':k.s<0?'−':''}${esc(fmt(t.amount))}</small></span></button>`;
+  }
+  h+='</div>';
+  if(ph.length>shown.length)h+=`<p class="mut" style="text-align:center">Còn ${ph.length-shown.length} ảnh cũ hơn, xem trong tab Lịch.</p>`;
+  $('momentFeed').innerHTML=h;
 }
 function rStats(){
   const s=mStats(month),p=mStats(shiftM(month,-1));
@@ -1031,14 +1066,16 @@ function renderAll(){
   applyBook();
   rHeader();
   if(view==='home')rHome();
-  if(view==='stats')rStats();
+  if(view==='list')rStats();
+  if(view==='moments')rMoments();
   if(view==='list')rList();
   if(view==='funds')rFunds();
   if(view==='set')rSet(false);
 }
 function go(v){
   view=v;
-  for(const s of ['home','list','stats','funds','set'])$('v-'+s).hidden=s!==v;
+  for(const s of ['home','list','moments','funds','set'])$('v-'+s).hidden=s!==v;
+  $('v-stats').hidden=v!=='list';
   document.body.dataset.view=v;
   document.querySelectorAll('.nb').forEach(b=>b.dataset.v===v?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current'));
   if(v==='set'){rHeader();rSet(true)}else renderAll();
@@ -1840,6 +1877,7 @@ document.addEventListener('click',e=>{
     case 'mAcc':{const i=cfg.accounts.findIndex(a=>a.id===acc);acc=cfg.accounts[(i+1)%cfg.accounts.length].id;rAccChips();break}
     case 'mCam':$('fCam').click();break;
     case 'momentCam':window.scrollTo({top:0,behavior:'smooth'});$('fCam').click();break;
+    case 'momentShoot':go('home');$('fCam').click();break;
     case 'mPick':$('fPick').click();break;
     case 'mMore':{const f=$('sheet');f.classList.toggle('more');if(f.classList.contains('more'))$('rowOpts').open=true;break}
     case 'mNote':$('sheet').classList.toggle('note');if($('sheet').classList.contains('note'))$('f-note').focus();break;
