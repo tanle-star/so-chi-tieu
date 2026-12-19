@@ -50,10 +50,16 @@ button{cursor:pointer}
 body:not([data-view=home]) .hrow{display:none}
 .hrow{display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap;font-size:16px}
 .hrow{align-items:flex-start}
+.hrow b{font-size:17px}
 .own{display:grid;justify-items:end;font-size:14px;color:var(--mut);line-height:1.35}
 .own b{font-weight:700;font-size:16px}
-#cashMini,.cashG{color:var(--green)}
-#oweMiniV{color:var(--red)}
+.htiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(96px,1fr));gap:8px;margin-top:10px}
+body:not([data-view=home]) .htiles{display:none}
+.ht{background:var(--card);border-radius:14px;padding:8px 10px;display:grid;gap:1px;min-width:0}
+.ht span{font-size:12.5px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ht b small{font-size:.75em;margin-left:2px;font-weight:600}
+.ht b{font-size:clamp(13.5px,3.9vw,16px);font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;letter-spacing:-.01em}
+.ht b.g{color:var(--green)}.ht b.r{color:var(--red)}
 body[data-view=home] .lblrow,body[data-view=home] .big,body[data-view=home] #accline{display:none}
 body[data-view=home] .top{padding-top:14px}
 body[data-view=home] .mrow,body[data-view=funds] .mrow,body[data-view=set] .mrow{display:none}
@@ -79,7 +85,8 @@ body[data-view=set] #accline{display:none}
 #sync{margin-top:8px;font-size:13px;font-weight:600;color:var(--acc)}
 </style>
 <header class="wrap top">
-  <div class="hrow"><b id="todayLbl"></b><span class="own"><span>Tiền đang có <b class="num" id="cashMini">0 đ</b></span><span id="oweMini" hidden>Đang nợ <b class="num" id="oweMiniV">0 đ</b></span></span></div>
+  <div class="hrow"><b id="todayLbl"></b></div>
+  <div class="htiles" id="htiles"></div>
   <div class="mrow"><button class="mbtn" id="prevM" aria-label="Tháng trước">‹</button><div class="mlabel" id="mLabel"></div><button class="mbtn" id="nextM" aria-label="Tháng sau">›</button></div>
   <div class="lblrow"><span class="lbl">Tiền đang có (tiền mặt + ngân hàng)</span></div>
   <div class="big num" id="cash">0 đ</div>
@@ -612,13 +619,17 @@ function txRow(t,withDate){
 
 function rHeader(){
   const c=calc();
-  $('cash').textContent=fmt(c.total);$('cashMini').textContent=fmt(c.total);
+  $('cash').textContent=fmt(c.total);
   {const n=new Date();$('todayLbl').textContent=WD[n.getDay()]+', '+pad(n.getDate())+'/'+pad(n.getMonth()+1)+'/'+n.getFullYear();}
   const accs=[...cfg.accounts.map(a=>[a.name,c.bal[a.id]||0]),...Object.keys(c.bal).filter(k=>!cfg.accounts.some(a=>a.id===k)&&Math.round(c.bal[k])!==0).map(k=>['Ví đã xóa',c.bal[k]])];
   $('accline').innerHTML=accs.length>1?accs.map(([n,v])=>`<span>${esc(n)} <b class="num ${v<0?'neg':''}">${esc(fmt(v))}</b></span>`).join(''):'';
   const fu=Object.values(c.fund).reduce((a,b)=>a+b,0),le=Object.values(c.lent).filter(v=>v>0).reduce((a,b)=>a+b,0),ow=Object.values(c.owe).filter(v=>v>0).reduce((a,b)=>a+b,0);
-  $('oweMini').hidden=!ow;$('oweMiniV').textContent=fmt(ow);
-  $('subline').innerHTML=[['🔴 Đang nợ',ow,'neg'],['🟢 Người khác nợ mình',le,'pos'],['🐷 Quỹ tích lũy',fu,'']].filter(x=>x[1]).map(x=>`<span>${x[0]}<b class="num ${x[2]}">${esc(fmt(x[1]))}</b></span>`).join('');
+  {const fc=v=>{const a=Math.abs(Math.round(v)),sg=v<0?'−':'';if(a>=1e6){let t=(a/1e6).toFixed(a>=1e8?0:2).replace(/\.?0+$/,'').replace('.',',');return sg+t+'tr'}return sg+nf.format(a)};
+   const ic=n=>/mặt/i.test(n)?'💵 ':/ngân hàng|bank|thẻ/i.test(n)?'🏦 ':'👛 ';
+   const tiles=cfg.accounts.map(a=>{const v=c.bal[a.id]||0;return `<div class="ht" title="${esc(a.name)}: ${esc(fmt(v))}"><span>${ic(a.name)}${esc(a.name)}</span><b class="num ${v<0?'r':'g'}">${esc(fc(v))}${Math.abs(v)>=1e6?'':'<small>đ</small>'}</b></div>`});
+   if(Math.round(ow))tiles.push(`<div class="ht"><span>🔴 Đang nợ</span><b class="num r">${esc(fc(ow))}${ow>=1e6?'':'<small>đ</small>'}</b></div>`);
+   $('htiles').innerHTML=tiles.join('');}
+  $('subline').innerHTML=[['🔴 Đang nợ',ow,'neg'],['🐷 Quỹ tích lũy',fu,'']].filter(x=>x[1]).map(x=>`<span>${x[0]}<b class="num ${x[2]}">${esc(fmt(x[1]))}</b></span>`).join('');
   $('mLabel').textContent=mLabel(month);
 }
 
