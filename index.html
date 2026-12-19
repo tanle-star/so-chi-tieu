@@ -78,6 +78,18 @@ button.ht:active{background:var(--soft)}
 .ibox{background:var(--soft);border-radius:12px;padding:12px 14px;margin-top:12px;font-size:14px}
 .ibox.warn{background:color-mix(in srgb,var(--red) 12%,var(--card))}
 .holdcard .btn.ghost{background:var(--card)}
+.moments{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;padding:12px 0 4px;scrollbar-width:none}
+.mo2{position:relative;flex:none;width:min(62vw,240px);aspect-ratio:1;border:0;padding:0;border-radius:26px;overflow:hidden;scroll-snap-align:start;background:var(--soft);cursor:pointer;box-shadow:0 4px 14px rgba(0,0,0,.12)}
+.mo2 img{width:100%;height:100%;object-fit:cover;display:block}
+.mo2 .cap{position:absolute;left:10px;right:10px;bottom:10px;display:flex;justify-content:space-between;align-items:center;gap:6px;background:rgba(0,0,0,.55);backdrop-filter:blur(6px);color:#fff;border-radius:999px;padding:6px 12px;font-size:13px}
+.mo2 .cap b{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mo2 .cap small{font-weight:700;white-space:nowrap}
+.cd.pic{background-size:cover;background-position:center;color:#fff}
+.cd.pic b,.cd.pic small{color:#fff;text-shadow:0 1px 2px rgba(0,0,0,.6)}
+.sheet.inline #pThumb{width:100%}
+.sheet.inline #pPrev{width:100%;height:auto;aspect-ratio:1;max-height:340px;border-radius:26px}
+.sheet.inline #rmPhoto{top:10px;right:10px;width:32px;height:32px;font-size:15px}
+.sheet.inline .pbtn.file:first-of-type{background:var(--acc);color:var(--onacc)}
 .wphoto{margin-top:12px}
 #wPrev,.wph{width:100%;aspect-ratio:1;max-height:300px;border-radius:24px;object-fit:cover;display:block;margin:0 auto}
 .wph{background:var(--soft);display:grid;place-content:center;justify-items:center;gap:6px;font-size:44px;color:var(--mut)}
@@ -185,6 +197,7 @@ body[data-view=set] #accline{display:none}
   <div class="card due" id="remind" hidden></div>
   <div class="card due" id="due" hidden></div>
   <div id="wishHome"></div>
+  <div id="momentBox"></div>
   <h3 class="sec">Hôm nay đã ghi <span class="mut num" id="todaySum"></span></h3>
   <div class="card txs" id="todayList"></div>
 </section>
@@ -585,6 +598,7 @@ const catName=(k,c)=>(catsFor(k).find(x=>x[0]===c)||[0,'Khác'])[1];
 const fundName=id=>(cfg.funds.find(f=>f.id===id)||{name:'Quỹ đã xóa'}).name;
 const accName=id=>(cfg.accounts.find(a=>a.id===id)||{name:'Ví đã xóa'}).name;
 const accOf=t=>t.acc||'tienmat';
+const photoSrc=id=>'./_blob/'+encodeURIComponent(id);
 const holdName=id=>(cfg.holds.find(h=>h.id===id)||{name:'Giữ hộ (đã xóa)'}).name;
 const isHold=t=>!!t.owner;
 let allTxs=[],book='';try{book=localStorage.getItem('sct-book')||''}catch(e){}
@@ -722,7 +736,7 @@ function txRow(t,withDate){
 
 function rHeader(){
   const c=calc();
-  $('cash').textContent=fmt(c.total);
+  $('cash').textContent=fmt(c.total);$('cash').style.color=c.total<0?'var(--red)':'';
   $('books').hidden=false;
   $('books').innerHTML=true?`<div class="bscroll"><button type="button" data-book="" aria-pressed="${!book}">🙋 Sổ của mình</button>`+cfg.holds.map(x=>`<button type="button" data-book="${esc(x.id)}" aria-pressed="${book===x.id}">🤝 ${esc(x.name)}</button>`).join('')+`</div>`+(book?`<button type="button" class="bi" data-rename="${esc(book)}" aria-label="Đổi tên sổ ${esc(holdName(book))}" title="Đổi tên sổ">✏️</button>`:'')+`<button type="button" class="bi add" id="bookAdd" aria-label="Mở thêm sổ mới" title="Mở thêm sổ">+</button>`:'';
   document.body.classList.toggle('inhold',!!book);
@@ -796,6 +810,8 @@ function rHome(){
   const td=today(),tl=txs.filter(t=>t.date===td);
   const chiT=tl.filter(t=>t.kind==='chi').reduce((a,t)=>a+(+t.amount||0),0);
   $('todaySum').textContent=chiT?'· chi '+fmt(chiT):'';
+  {const ph=tl.filter(t=>t.photo);
+   $('momentBox').innerHTML=ph.length?`<h3 class="sec">📸 Khoảnh khắc hôm nay <span class="mut">${ph.length} ảnh</span></h3><div class="moments">`+ph.map(t=>{const k=KIND[t.kind];return `<button type="button" class="mo2" data-id="${esc(t.id)}"><img src="${photoSrc(t.photo)}" alt="" loading="lazy"><span class="cap"><b>${esc(t.name||catName(t.kind,t.cat))}</b><small class="num">${k.s>0?'+':k.s<0?'−':''}${esc(fmt(t.amount))}</small></span></button>`}).join('')+'</div>':'';}
   $('todayList').innerHTML=tl.length?tl.map(t=>txRow(t,false)).join(''):`<p class="empty">Chưa ghi khoản nào hôm nay ✍️</p>`;
 }
 function rStats(){
@@ -840,14 +856,15 @@ let selDay=null;
 function rCal(){
   const [y,m]=month.split('-').map(Number),dim=dimOf(month),off=(new Date(y,m-1,1).getDay()+6)%7;
   const per={};
-  for(const t of txs){if(!t.date||t.date.slice(0,7)!==month)continue;const o=per[t.date]||(per[t.date]={chi:0,thu:0});if(t.kind==='chi')o.chi+=+t.amount||0;if(t.kind==='thu')o.thu+=+t.amount||0}
+  for(const t of txs){if(!t.date||t.date.slice(0,7)!==month)continue;const o=per[t.date]||(per[t.date]={chi:0,thu:0});if(t.photo&&!o.photo)o.photo=t.photo;if(t.kind==='chi')o.chi+=+t.amount||0;if(t.kind==='thu')o.thu+=+t.amount||0}
   const mx=Math.max(1,...Object.values(per).map(o=>o.chi)),td=today(),L=local.get();
   let h='<div class="cw7">'+['T2','T3','T4','T5','T6','T7','CN'].map(d=>`<span class="wd">${d}</span>`).join('');
   for(let i=0;i<off;i++)h+='<span></span>';
   for(let d=1;d<=dim;d++){
     const ds=month+'-'+pad(d),o=per[ds],q=cfg.quiet.includes(ds)||L.quiet[ds];
     const a=o&&o.chi?(.12+o.chi/mx*.43).toFixed(2):0;
-    h+=`<button class="cd${ds===td?' today':''}${ds===selDay?' sel':''}${ds>td?' fut':''}" data-day="${ds}"${a?` style="--a:${a}"`:''} aria-label="Ngày ${d}${o&&o.chi?', chi '+fmt(o.chi):''}"><b>${d}</b>${o&&o.chi?`<small class="num">${esc(short(o.chi))}</small>`:q?'<small>😎</small>':''}${o&&o.thu?'<i></i>':''}</button>`;
+    const pimg=o&&o.photo?` style="background-image:linear-gradient(rgba(0,0,0,.28),rgba(0,0,0,.55)),url('${photoSrc(o.photo)}')"`:(a?` style="--a:${a}"`:'');
+    h+=`<button class="cd${ds===td?' today':''}${ds===selDay?' sel':''}${ds>td?' fut':''}${o&&o.photo?' pic':''}" data-day="${ds}"${pimg} aria-label="Ngày ${d}${o&&o.chi?', chi '+fmt(o.chi):''}"><b>${d}</b>${o&&o.chi?`<small class="num">${esc(short(o.chi))}</small>`:q?'<small>😎</small>':''}${o&&o.thu?'<i></i>':''}</button>`;
   }
   $('cal').innerHTML=h+'</div><div class="calnote"><span>Ô càng đỏ = ngày tiêu càng nhiều</span><span>● có thu</span><span>😎 ngày không tiêu</span></div>';
 }
@@ -871,6 +888,7 @@ function rList(){
     }
     h+=txRow(t,false);
   }
+  {const ph=rows.filter(t=>t.photo);if(selDay&&ph.length)h=`<div class="moments" style="margin:0 0 10px">`+ph.map(t=>`<button type="button" class="mo2" data-id="${esc(t.id)}"><img src="${photoSrc(t.photo)}" alt="" loading="lazy"><span class="cap"><b>${esc(t.name||catName(t.kind,t.cat))}</b><small class="num">${esc(fmt(t.amount))}</small></span></button>`).join('')+'</div>'+h;}
   $('listBody').innerHTML=h+(selDay&&selDay<=today()?`<div class="acts" style="justify-content:center"><button class="btn ghost sm" data-day-add="${selDay}">+ Ghi thêm cho ngày này</button></div>`:'');
 }
 
