@@ -699,8 +699,8 @@ function txRow(t,withDate){
 function rHeader(){
   const c=calc();
   $('cash').textContent=fmt(book?holdBal(book):c.total);
-  $('books').hidden=!cfg.holds.length;
-  $('books').innerHTML=cfg.holds.length?`<div class="bscroll"><button type="button" data-book="" aria-pressed="${!book}">🙋 Sổ của mình</button>`+cfg.holds.map(x=>`<button type="button" data-book="${esc(x.id)}" aria-pressed="${book===x.id}">🤝 ${esc(x.name)}</button>`).join('')+`</div>`+(book?`<button type="button" class="bi" data-rename="${esc(book)}" aria-label="Đổi tên sổ ${esc(holdName(book))}" title="Đổi tên sổ">✏️</button>`:'')+`<button type="button" class="bi add" id="bookAdd" aria-label="Mở thêm sổ mới" title="Mở thêm sổ">+</button>`:'';
+  $('books').hidden=false;
+  $('books').innerHTML=true?`<div class="bscroll"><button type="button" data-book="" aria-pressed="${!book}">🙋 Sổ của mình</button>`+cfg.holds.map(x=>`<button type="button" data-book="${esc(x.id)}" aria-pressed="${book===x.id}">🤝 ${esc(x.name)}</button>`).join('')+`</div>`+(book?`<button type="button" class="bi" data-rename="${esc(book)}" aria-label="Đổi tên sổ ${esc(holdName(book))}" title="Đổi tên sổ">✏️</button>`:'')+`<button type="button" class="bi add" id="bookAdd" aria-label="Mở thêm sổ mới" title="Mở thêm sổ">+</button>`:'';
   document.body.classList.toggle('inhold',!!book);
   {const on=$('books').querySelector('[aria-pressed=true]');if(on)on.scrollIntoView({block:'nearest',inline:'nearest'});}
   $('lblMain').textContent=book?'Quỹ '+holdName(book)+' đang có':'Tiền của mình (tiền mặt + ngân hàng)';
