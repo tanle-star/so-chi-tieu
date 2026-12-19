@@ -1,5 +1,5 @@
 // Sổ chi tiêu – chạy offline: giữ sẵn mọi file của app trong máy.
-const V = 'so-chi-tieu-202612191240';
+const V = 'so-chi-tieu-202612191245';
 const SHELL = ['./', 'index.html', 'local-shim.js', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png',
   'tess/tesseract.min.js', 'tess/worker.min.js', 'tess/worker-wrap.js', 'tess/tesseract-core-simd-lstm.wasm.js',
   'tess/tesseract-core-lstm.wasm.js', 'tess/vie.b64.txt'];

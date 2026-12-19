@@ -62,7 +62,14 @@ body:not([data-view=home]) .htiles{display:none}
 .ht b.g{color:var(--green)}.ht b.r{color:var(--red)}
 .ht em{font-style:normal;font-size:11.5px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .ht em.warn{color:var(--red);font-weight:600}
-button.ht{border:0;text-align:left;font:inherit;color:inherit;cursor:pointer;box-shadow:inset 0 0 0 1.5px var(--red)}
+button.ht{border:0;text-align:left;font:inherit;color:inherit;cursor:pointer}
+button.ht:active{background:var(--soft)}
+.irow{display:flex;justify-content:space-between;gap:8px;padding:9px 0;border-top:1px solid var(--line);font-size:15px}
+.irow:first-child{border-top:0}
+.irow.tot{font-weight:700;font-size:17px;border-top:2px solid var(--ink)}
+.ibox{background:var(--soft);border-radius:12px;padding:12px 14px;margin-top:12px;font-size:14px}
+.ibox.warn{background:color-mix(in srgb,var(--red) 12%,var(--card))}
+.isec{font-size:14px;font-weight:600;margin:16px 0 4px}
 body[data-view=home] .lblrow,body[data-view=home] .big,body[data-view=home] #accline{display:none}
 body[data-view=home] .top{padding-top:14px}
 body[data-view=home] .mrow,body[data-view=funds] .mrow,body[data-view=set] .mrow{display:none}
@@ -405,6 +412,13 @@ textarea.inp{min-height:90px;resize:vertical;font-size:14px}
     <div class="foot"><button type="submit" class="btn acc main">Lưu số mới</button></div>
   </form>
 </div>
+<div class="ov" id="ovInfo" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="infoTitle">
+    <div class="grab"></div>
+    <div class="sh"><h2 id="infoTitle"></h2><button type="button" class="close" id="infoClose" aria-label="Đóng">✕</button></div>
+    <div id="infoBody"></div>
+  </div>
+</div>
 <div class="toast" id="toast" hidden></div>
 
 <script>
@@ -630,10 +644,9 @@ function rHeader(){
   const fu=Object.values(c.fund).reduce((a,b)=>a+b,0),le=Object.values(c.lent).filter(v=>v>0).reduce((a,b)=>a+b,0),ow=Object.values(c.owe).filter(v=>v>0).reduce((a,b)=>a+b,0);
   {const fc=v=>{const a=Math.abs(Math.round(v)),sg=v<0?'−':'';if(a>=1e6){let t=(a/1e6).toFixed(a>=1e8?0:2).replace(/\.?0+$/,'').replace('.',',');return sg+t+'tr'}return sg+nf.format(a)};
    const ic=n=>/mặt/i.test(n)?'💵 ':/ngân hàng|bank|thẻ/i.test(n)?'🏦 ':'👛 ';
-   const tiles=cfg.accounts.map(a=>{const v=c.bal[a.id]||0,l=Math.max(0,Math.round(c.lentAcc[a.id]||0));
-     const sub=v<0?`<em class="warn">⚠ Bấm để sửa</em>`:l?`<em>↳ cho mượn ${esc(fc(l))}${l>=1e6?'':'đ'}</em>`:'';
-     return `<${v<0?'button type="button" data-adj="1"':'div'} class="ht${v<0?' neg':''}" title="${esc(a.name)}: ${esc(fmt(v))}"><span>${ic(a.name)}${esc(a.name)}</span><b class="num ${v<0?'r':'g'}">${esc(fc(v))}${Math.abs(v)>=1e6?'':'<small>đ</small>'}</b>${sub}</${v<0?'button':'div'}>`});
-   if(Math.round(ow))tiles.push(`<div class="ht"><span>🔴 Đang nợ</span><b class="num r">${esc(fc(ow))}${ow>=1e6?'':'<small>đ</small>'}</b></div>`);
+   const tiles=cfg.accounts.map(a=>{const v=c.bal[a.id]||0;
+     return `<button type="button" class="ht" data-tile="acc:${esc(a.id)}" aria-label="${esc(a.name)}: ${esc(fmt(v))}. Bấm để xem chi tiết"><span>${ic(a.name)}${esc(a.name)} ›</span><b class="num ${v<0?'r':'g'}">${esc(fc(v))}${Math.abs(v)>=1e6?'':'<small>đ</small>'}</b></button>`});
+   if(Math.round(ow))tiles.push(`<button type="button" class="ht" data-tile="owe" aria-label="Đang nợ ${esc(fmt(ow))}. Bấm để xem chi tiết"><span>🔴 Đang nợ ›</span><b class="num r">${esc(fc(ow))}${ow>=1e6?'':'<small>đ</small>'}</b></button>`);
    $('htiles').innerHTML=tiles.join('');}
   $('subline').innerHTML=[['🔴 Đang nợ',ow,'neg'],['🐷 Quỹ tích lũy',fu,'']].filter(x=>x[1]).map(x=>`<span>${x[0]}<b class="num ${x[2]}">${esc(fmt(x[1]))}</b></span>`).join('');
   $('mLabel').textContent=mLabel(month);
@@ -1283,6 +1296,42 @@ async function recDo(id,skip){
   toast(skip?'Ok, tháng này cho qua 👋':'Đã ghi '+(r.name||catName(r.kind,r.cat))+' ✅');
   renderAll();
 }
+function openInfo(key){
+  const c=calc();let title='',h='';
+  const sg=(v,cls)=>`<b class="num ${cls||''}">${esc(fmt(v))}</b>`;
+  if(key==='owe'){
+    const ps=Object.entries(c.owe).filter(([,v])=>Math.round(v)>0),tot=ps.reduce((a,[,v])=>a+v,0);
+    title='🔴 Đang nợ';
+    h=`<div class="ibox">Tiền <b>bạn đang nợ người khác</b>. Số này <b>không trừ vào ví</b> cho tới khi bạn bấm <b>Trả nợ</b>.</div>
+      <div class="isec">Nợ ai, bao nhiêu</div>`+ps.map(([p,v])=>`<div class="person"><div style="display:grid"><span>${esc(p)}</span>${sg(v,'neg')}</div><div class="acts" style="margin:0"><button class="btn acc sm" data-pre="trano" data-person="${esc(p)}">Trả nợ</button><button class="btn ghost sm" data-debt="owe" data-person="${esc(p)}">Sửa số tiền</button></div></div>`).join('')+
+      `<div class="irow tot"><span>Tổng đang nợ</span>${sg(tot,'neg')}</div>`;
+  }else{
+    const id=key.slice(4),a=cfg.accounts.find(x=>x.id===id)||{id,name:'Ví'},start=+cfg.openings[id]||0;
+    let vao=0,ra=0;const lentP={},rec=[];
+    for(const t of txs){
+      const amt=+t.amount||0,k=KIND[t.kind];if(!k)continue;let d=0;
+      if(t.kind==='chuyen'){if(accOf(t)===id)d-=amt;if((t.acc2||'nganhang')===id)d+=amt}
+      else if(accOf(t)===id&&k.s)d=k.s*amt;
+      if(d>0)vao+=d;if(d<0)ra-=d;if(d)rec.push(t);
+      if(accOf(t)===id&&(t.kind==='chomuon'||t.kind==='thuve')){const p=(t.person||'Không rõ').trim()||'Không rõ';lentP[p]=(lentP[p]||0)+(t.kind==='chomuon'?amt:-amt)}
+    }
+    const bal=c.bal[id]||0,lent=Object.entries(lentP).filter(([,v])=>Math.round(v)>0);
+    title=(/mặt/i.test(a.name)?'💵 ':/ngân hàng|bank|thẻ/i.test(a.name)?'🏦 ':'👛 ')+a.name;
+    h=`<div class="ibox">Số tiền <b>đang thật sự nằm trong ${esc(a.name.toLowerCase())}</b> của bạn. Tiền cho mượn, bỏ vào quỹ hay đã tiêu thì không tính vào đây.</div>`;
+    if(bal<0)h+=`<div class="ibox warn"><b>Vì sao bị âm?</b> Lúc bắt đầu, app chưa biết trong ${esc(a.name.toLowerCase())} có bao nhiêu, nên tính từ 0. Bạn đếm tiền thật rồi bấm nút dưới để sửa là xong.<div class="acts"><button class="btn acc sm" data-adj="1">Nhập số tiền thật</button></div></div>`;
+    h+=`<div class="isec">Tiền thay đổi thế nào</div>
+      <div class="irow"><span>Số dư lúc bắt đầu</span>${sg(start)}</div>
+      <div class="irow"><span>Tiền vào</span><b class="num pos">+${esc(fmt(vao))}</b></div>
+      <div class="irow"><span>Tiền ra (chi, cho mượn, bỏ quỹ…)</span><b class="num neg">−${esc(fmt(ra))}</b></div>
+      <div class="irow tot"><span>Đang có</span>${sg(bal,bal<0?'neg':'pos')}</div>`;
+    if(lent.length)h+=`<div class="isec">Đang cho mượn từ ví này <span class="mut">(không nằm trong ví)</span></div>`+lent.map(([p,v])=>`<div class="person"><div style="display:grid"><span>${esc(p)}</span>${sg(v,'pos')}</div><div class="acts" style="margin:0"><button class="btn ghost sm" data-pre="thuve" data-person="${esc(p)}">Đã trả lại</button></div></div>`).join('');
+    if(rec.length)h+=`<div class="isec">Mới nhất</div><div class="txs">`+rec.slice(0,5).map(t=>txRow(t,true)).join('')+'</div>';
+    if(bal>=0)h+=`<div class="acts"><button class="btn ghost sm" data-adj="1">Sửa số dư cho khớp tiền thật</button></div>`;
+  }
+  $('infoTitle').textContent=title;$('infoBody').innerHTML=h;
+  $('ovInfo').hidden=false;document.body.style.overflow='hidden';
+}
+function closeInfo(){$('ovInfo').hidden=true;document.body.style.overflow=''}
 let debtCtx=null;
 function openDebt(person,side){
   const c=calc(),cur=(side==='lent'?c.lent:c.owe)[person]||0;
@@ -1412,6 +1461,8 @@ async function restore(){
 document.addEventListener('click',e=>{
   const t=e.target.closest('button');if(!t)return;
   const ds=t.dataset;
+  if(t.closest('#ovInfo')&&(ds.pre||ds.debt||ds.adj||ds.id))closeInfo();
+  if(ds.tile){openInfo(ds.tile);return}
   if(ds.v){go(ds.v);return}
   if(ds.go){go(ds.go);return}
   if(ds.id){const x=txs.find(y=>y.id===ds.id);if(x)openSheet(x);return}
@@ -1471,6 +1522,7 @@ document.addEventListener('click',e=>{
     case 'calAll':selDay=null;rList();break;
     case 'adjClose':closeAdj();break;
     case 'debtClose':closeDebt();break;
+    case 'infoClose':closeInfo();break;
     case 'undoBtn':if(undoFn){const f=undoFn;undoFn=null;$('toast').hidden=true;f()}break;
   }
 });
@@ -1478,11 +1530,12 @@ $('sheet').addEventListener('submit',save);
 $('adjForm').addEventListener('submit',saveAdj);
 $('debtForm').addEventListener('submit',saveDebt);
 $('ovDebt').addEventListener('click',e=>{if(e.target===$('ovDebt'))closeDebt()});
+$('ovInfo').addEventListener('click',e=>{if(e.target===$('ovInfo'))closeInfo()});
 $('debt-amt').addEventListener('input',()=>{$('debtHint').textContent=docSo(parseAmt($('debt-amt').value))});
 $('sheet').addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='newCatName'){e.preventDefault();$('newCatOk').click()}});
 $('ov').addEventListener('click',e=>{if(e.target===$('ov'))closeSheet()});
 $('ovAdj').addEventListener('click',e=>{if(e.target===$('ovAdj'))closeAdj()});
-document.addEventListener('keydown',e=>{if(e.key==='Escape'){if(!$('ov').hidden)closeSheet();if(!$('ovAdj').hidden)closeAdj();if(!$('ovDebt').hidden)closeDebt()}});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){if(!$('ov').hidden)closeSheet();if(!$('ovAdj').hidden)closeAdj();if(!$('ovDebt').hidden)closeDebt();if(!$('ovInfo').hidden)closeInfo()}});
 document.addEventListener('input',e=>{if(e.target.id==='cusColor')applyTheme({...cfg.theme,id:'tuchon',custom:e.target.value});if(e.target.id==='bgColor')applyTheme({...cfg.theme,bg:e.target.value})});
 document.addEventListener('change',e=>{if(e.target.id==='impFile'&&e.target.files[0]){importFile(e.target.files[0]);e.target.value='';return}
   if(e.target.id==='bkDrive'){const on=e.target.checked;saveCfgPatch({backup:{...cfg.backup,drive:on}},null,true).then(ok=>{if(ok&&on)autoBackup(true).then(r=>toast(r?'Đã gửi bản sao lưu lên Google Drive ☁️':'Chưa gửi được lên Drive'));else rSet(true)});return}
