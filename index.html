@@ -78,6 +78,25 @@ button.ht:active{background:var(--soft)}
 .ibox{background:var(--soft);border-radius:12px;padding:12px 14px;margin-top:12px;font-size:14px}
 .ibox.warn{background:color-mix(in srgb,var(--red) 12%,var(--card))}
 .holdcard .btn.ghost{background:var(--card)}
+.wphoto{margin-top:12px}
+#wPrev,.wph{width:100%;aspect-ratio:1;max-height:300px;border-radius:24px;object-fit:cover;display:block;margin:0 auto}
+.wph{background:var(--soft);display:grid;place-content:center;justify-items:center;gap:6px;font-size:44px;color:var(--mut)}
+.wph span{font-size:14px}
+.wgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:10px}
+.wc{position:relative;border:0;padding:0;background:var(--soft);border-radius:20px;overflow:hidden;text-align:left;color:inherit;font:inherit;cursor:pointer}
+.wc .im{aspect-ratio:1;width:100%;object-fit:cover;display:block;background:var(--soft)}
+.wc .ph{aspect-ratio:1;display:grid;place-items:center;font-size:40px}
+.wc .cap{position:absolute;left:0;right:0;bottom:0;padding:22px 10px 8px;background:linear-gradient(transparent,rgba(0,0,0,.72));color:#fff;display:grid;gap:2px}
+.wc .cap b{font-size:14px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.wc .cap small{font-size:12px;opacity:.92}
+.wc .bar{height:4px;border-radius:4px;background:rgba(255,255,255,.3);overflow:hidden;margin-top:3px}
+.wc .bar i{display:block;height:100%;background:#4ade80}
+.wc .tag{position:absolute;top:8px;left:8px;background:rgba(0,0,0,.55);color:#fff;border-radius:999px;padding:2px 8px;font-size:11.5px}
+.wc.done{opacity:.75}
+.wbuy{position:absolute;top:8px;right:8px;border:0;border-radius:999px;background:rgba(255,255,255,.92);color:#15191c;font-size:12px;font-weight:600;padding:4px 10px;min-height:28px}
+.whome{display:flex;gap:12px;align-items:center;background:var(--card);border-radius:20px;padding:10px;margin-top:12px;border:0;width:100%;text-align:left;font:inherit;color:inherit;cursor:pointer}
+.whome img,.whome .ph{width:72px;height:72px;border-radius:16px;object-fit:cover;flex:none;background:var(--soft);display:grid;place-items:center;font-size:30px}
+.whome .tm small{display:block}
 .isec{font-size:14px;font-weight:600;margin:16px 0 4px}
 body[data-view=home] .lblrow,body[data-view=home] .big,body[data-view=home] #accline{display:none}
 body[data-view=home] .top{padding-top:14px}
@@ -165,6 +184,7 @@ body[data-view=set] #accline{display:none}
   <div class="qrow" id="quick" hidden></div>
   <div class="card due" id="remind" hidden></div>
   <div class="card due" id="due" hidden></div>
+  <div id="wishHome"></div>
   <h3 class="sec">Hôm nay đã ghi <span class="mut num" id="todaySum"></span></h3>
   <div class="card txs" id="todayList"></div>
 </section>
@@ -445,6 +465,9 @@ textarea.inp{min-height:90px;resize:vertical;font-size:14px}
   <form class="sheet" id="wishForm" role="dialog" aria-modal="true" aria-labelledby="wishTitle">
     <div class="grab"></div>
     <div class="sh"><h2 id="wishTitle">Thêm món muốn mua</h2><button type="button" class="close" id="wishClose" aria-label="Đóng">✕</button></div>
+    <div class="wphoto" id="wPhotoBox"><img id="wPrev" alt="Ảnh món muốn mua" hidden><div class="wph" id="wPh">📸<span>Chụp món bạn muốn</span></div>
+      <div class="acts" style="justify-content:center;margin-top:8px"><label class="pbtn">📷 Chụp ảnh<input type="file" id="wCam" accept="image/*" capture="environment"></label><label class="pbtn">Thư viện<input type="file" id="wPick" accept="image/*"></label><button type="button" class="pbtn" id="wRead" hidden>✨ Đọc giá</button><button type="button" class="pbtn" id="wRm" hidden>Bỏ ảnh</button></div>
+      <div class="hint" id="wHint" style="text-align:center"></div></div>
     <div class="field"><label for="w-name">Món gì?</label><input class="inp" id="w-name" maxlength="80" placeholder="Vd: Tai nghe, giày chạy bộ…" autocomplete="off"></div>
     <div class="field"><label for="w-price">Giá khoảng</label><input class="inp num" id="w-price" inputmode="decimal" placeholder="Vd: 1tr5" autocomplete="off"></div>
     <div class="field"><label>Mức độ</label><div class="seg s2" style="margin-top:0"><button type="button" data-prio="can">⭐ Cần thiết</button><button type="button" data-prio="muon">Muốn có</button></div></div>
@@ -548,7 +571,7 @@ function normCfg(c){
   if(obj(c.recurDone))for(const k in c.recurDone)o.recurDone[k]=String(c.recurDone[k]);
   if(Array.isArray(c.quick))o.quick=c.quick.filter(q=>q&&q.id&&KIND[q.kind]&&+q.amount>0).map(q=>({id:String(q.id),kind:q.kind,name:String(q.name||'').slice(0,60),amount:+q.amount,cat:String(q.cat||'khac'),acc:String(q.acc||'tienmat')}));
   if(obj(c.backup)){const b=c.backup;o.backup={freq:['tat','ngay','tuan'].includes(b.freq)?b.freq:'tuan',last:/^\d{4}-\d{2}-\d{2}$/.test(b.last||'')?b.last:'',list:Array.isArray(b.list)?b.list.filter(x=>x&&x.id).map(x=>({id:String(x.id),at:String(x.at||''),n:+x.n||0})).slice(0,10):[],drive:!!b.drive,driveList:Array.isArray(b.driveList)?b.driveList.map(String).slice(-10):[]}}
-  if(Array.isArray(c.wishes))o.wishes=c.wishes.filter(w=>w&&w.id&&w.name).map(w=>({id:String(w.id),name:String(w.name).slice(0,80),price:+w.price||0,prio:w.prio==='can'?'can':'muon',note:String(w.note||'').slice(0,200),added:String(w.added||''),done:String(w.done||'')}));
+  if(Array.isArray(c.wishes))o.wishes=c.wishes.filter(w=>w&&w.id&&w.name).map(w=>({id:String(w.id),name:String(w.name).slice(0,80),price:+w.price||0,prio:w.prio==='can'?'can':'muon',note:String(w.note||'').slice(0,200),photo:String(w.photo||''),added:String(w.added||''),done:String(w.done||'')}));
   if(Array.isArray(c.insts))o.insts=c.insts.filter(x=>x&&x.id&&x.name&&+x.amount>0).map(x=>({id:String(x.id),name:String(x.name).slice(0,60),amount:+x.amount,day:Math.min(31,Math.max(1,+x.day||1)),total:Math.max(1,+x.total||1),paid:Math.max(0,+x.paid||0),acc:String(x.acc||'nganhang')}));
   if(obj(c.instDone))for(const k in c.instDone)o.instDone[k]=String(c.instDone[k]);
   if(Array.isArray(c.holds))o.holds=c.holds.filter(h=>h&&h.id&&h.name).map(h=>({openings:obj(h.openings)?Object.fromEntries(Object.entries(h.openings).map(([k,v])=>[k,+v||0])):undefined,id:String(h.id),name:String(h.name).slice(0,40),open:+h.open||0,acc:String(h.acc||'nganhang')}));
@@ -764,6 +787,12 @@ function rHome(){
   $('quick').hidden=!!book||!cfg.quick.length;
   $('quick').innerHTML=cfg.quick.map(q=>`<button class="qk" data-qk="${esc(q.id)}"><b>${esc(q.name||catName(q.kind,q.cat))}</b><span class="num">${q.kind==='thu'?'+':''}${esc(short(q.amount))}</span></button>`).join('');
 
+  {const act=book?[]:cfg.wishes.filter(w=>!w.done);
+   if(!act.length)$('wishHome').innerHTML='';
+   else{const mineT=Object.values(calc().mine).reduce((a,b)=>a+b,0);
+     const w=act.slice().sort((a,b)=>(a.prio===b.prio?0:a.prio==='can'?-1:1)||(!!b.photo-!!a.photo)||a.price-b.price)[0];
+     const ok=w.price>0&&mineT>=w.price,pct=w.price?Math.min(100,Math.max(0,mineT/w.price*100)):0;
+     $('wishHome').innerHTML=`<button type="button" class="whome" data-go="set">${w.photo?`<img src="${'./_blob/'+encodeURIComponent(w.photo)}" alt="">`:'<span class="ph">🛍️</span>'}<span class="tm"><small class="mut">🎯 Đang để dành cho${act.length>1?` · còn ${act.length-1} món khác`:''}</small><b>${esc(w.name)}</b><small class="num">${w.price?esc(fmt(w.price))+(ok?' · <span class="pos">✅ đủ tiền rồi!</span>':' · còn thiếu <span class="neg">'+esc(fmt(w.price-mineT))+'</span>'):'Chưa có giá'}</small>${w.price?`<div class="meter" style="margin:6px 0 0"><i style="width:${pct}%"></i></div>`:''}</span></button>`;}}
   const td=today(),tl=txs.filter(t=>t.date===td);
   const chiT=tl.filter(t=>t.kind==='chi').reduce((a,t)=>a+(+t.amount||0),0);
   $('todaySum').textContent=chiT?'· chi '+fmt(chiT):'';
@@ -959,9 +988,10 @@ function wishHTML(c){
   if(!cfg.wishes.length)return '<p class="mut" style="margin:0">Chưa có món nào. Thêm vào để nhớ và tính xem khi nào đủ tiền mua nha.</p>';
   const tot=act.reduce((a,w)=>a+w.price,0);
   let h=act.length?`<div class="note" style="margin-top:0">Tổng muốn mua: <b class="num">${esc(fmt(tot))}</b> · tiền của mình đang có: <b class="num">${esc(fmt(mine))}</b></div>`:'';
-  h+=act.map(w=>{const ok=w.price>0&&mine>=w.price;
-    return `<div class="li"><span class="tm"><b>${w.prio==='can'?'⭐ ':''}${esc(w.name)}</b><small><span class="num">${w.price?esc(fmt(w.price)):'Chưa có giá'}</span> · ${w.prio==='can'?'Cần thiết':'Muốn có'}${w.price?(ok?' · <span class="pos">✅ đủ tiền</span>':` · còn thiếu <span class="neg num">${esc(fmt(w.price-mine))}</span>`):''}${w.note?' · '+esc(w.note):''}</small></span><button type="button" class="btn ghost sm" data-wish-buy="${esc(w.id)}">Đã mua</button><button type="button" class="x" data-wish-edit="${esc(w.id)}" aria-label="Sửa">✏️</button></div>`}).join('');
-  if(done.length)h+=`<details style="margin-top:10px"><summary class="mut" style="cursor:pointer">Đã mua (${done.length})</summary>`+done.map(w=>`<div class="li"><span class="tm"><b>✔️ ${esc(w.name)}</b><small class="num">${esc(fmt(w.price))} · ${esc(dm(w.done))}</small></span><button type="button" class="x" data-wish-del="${esc(w.id)}" aria-label="Xóa">×</button></div>`).join('')+'</details>';
+  const card=(w,isDone)=>{const ok=w.price>0&&mine>=w.price,pct=w.price?Math.min(100,Math.max(0,mine/w.price*100)):0;
+    return `<div class="wc${isDone?' done':''}" role="button" tabindex="0" data-wish-edit="${esc(w.id)}" aria-label="${esc(w.name)}">${w.photo?`<img class="im" src="${'./_blob/'+encodeURIComponent(w.photo)}" alt="" loading="lazy">`:`<div class="ph">${w.prio==='can'?'⭐':'🛍️'}</div>`}${w.prio==='can'&&!isDone?'<span class="tag">⭐ Cần</span>':''}${isDone?`<span class="tag">✔️ ${esc(dm(w.done))}</span>`:`<button type="button" class="wbuy" data-wish-buy="${esc(w.id)}">Đã mua</button>`}<div class="cap"><b>${esc(w.name)}</b><small class="num">${w.price?esc(fmt(w.price)):'Chưa có giá'}${!isDone&&w.price?(ok?' · ✅ đủ tiền':' · thiếu '+esc(short(w.price-mine))):''}</small>${!isDone&&w.price?`<div class="bar"><i style="width:${pct}%"></i></div>`:''}</div></div>`};
+  h+=act.length?'<div class="wgrid">'+act.map(w=>card(w,false)).join('')+'</div>':'';
+  if(done.length)h+=`<details style="margin-top:12px"><summary class="mut" style="cursor:pointer">Đã mua (${done.length})</summary><div class="wgrid">`+done.map(w=>card(w,true)).join('')+'</div></details>';
   return h;
 }
 function instHTML(){
@@ -1486,16 +1516,42 @@ function openWish(id){
   const w=id?cfg.wishes.find(x=>x.id===id):null;wishCtx=w?w.id:null;wishDelArm=false;
   $('wishTitle').textContent=w?'Sửa món muốn mua':'Thêm món muốn mua';
   $('w-name').value=w?w.name:'';$('w-price').value=w&&w.price?nf.format(w.price):'';$('w-note').value=w?w.note:'';
+  setWishPhoto(null,w?w.photo:'');$('wHint').textContent='';$('wCam').value='';$('wPick').value='';
   wishPrio=w?w.prio:'muon';document.querySelectorAll('[data-prio]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.prio===wishPrio));
   $('wishDel').hidden=!w;$('wishDel').textContent='Xóa';$('wishErr').textContent='';
   $('ovWish').hidden=false;document.body.style.overflow='hidden';setTimeout(()=>$('w-name').focus(),50);
 }
+let wishBlob=null,wishPhotoId='',wishURL=null;
+function setWishPhoto(blob,id){
+  if(wishURL)URL.revokeObjectURL(wishURL);wishBlob=blob;wishPhotoId=id||'';wishURL=blob?URL.createObjectURL(blob):null;
+  const has=!!(blob||id);$('wPrev').hidden=!has;$('wPh').hidden=has;
+  if(blob)$('wPrev').src=wishURL;else if(id)$('wPrev').src='./_blob/'+encodeURIComponent(id);
+  $('wRm').hidden=!has;$('wRead').hidden=!blob;
+}
+function priceFrom(text){
+  const lines=text.split(/\n+/);let best=0,bestSc=-1;
+  for(const l of lines){const f=fold(l);for(const m of l.matchAll(/(\d{1,3}(?:[.,]\d{3})+|\d{4,9})(?![\d\/])\s*(đ|d|vnd|₫|k)?/gi)){let v=parseInt(m[1].replace(/[.,]/g,''),10);if(/k/i.test(m[2]||''))v*=1000;if(v<1000||v>5e8)continue;
+    const sc=(m[2]?2:0)+(/gia|price|ban|sale|km|con/.test(f)?2:0)-(/goc|niem yet|cu |truoc/.test(f)?1:0);
+    if(sc>bestSc||(sc===bestSc&&v>best)){best=v;bestSc=sc}}}
+  return best;
+}
+async function readWishPrice(){
+  if(!wishBlob)return;const b=$('wRead');b.disabled=true;$('wHint').textContent='AI đang tìm giá… 🤖';
+  try{const w=await getOcr();const {data}=await w.recognize(await prepImg(wishBlob));const p=priceFrom(data.text||'');
+    if(p){$('w-price').value=nf.format(p);$('wHint').textContent='Tìm được giá '+fmt(p)+', check lại nha 👀'}else $('wHint').textContent='Không thấy giá trong ảnh, bạn nhập tay nha';}
+  catch(e){$('wHint').textContent='AI chưa đọc được, nhập tay nha'}finally{b.disabled=false}
+}
+async function onWishFile(e){const f=e.target.files&&e.target.files[0];if(!f)return;setWishPhoto(await shrink(f),'');$('wHint').textContent='';if(!$('w-name').value)setTimeout(()=>$('w-name').focus(),50)}
 function closeWish(){$('ovWish').hidden=true;document.body.style.overflow=''}
 async function saveWish(e){
   e&&e.preventDefault();const n=$('w-name').value.trim();if(!n){$('wishErr').textContent='Nhập tên món nha.';return}
-  const item={id:wishCtx||uid('w'),name:n.slice(0,80),price:parseAmt($('w-price').value),prio:wishPrio,note:$('w-note').value.trim().slice(0,200),added:wishCtx?(cfg.wishes.find(x=>x.id===wishCtx)||{}).added||today():today(),done:''};
+  let ph=wishPhotoId;
+  if(wishBlob){if(!assets){$('wishErr').textContent='Chế độ này không lưu được ảnh, bấm Bỏ ảnh để lưu không kèm ảnh.';return}
+    try{ph=(await assets.upload(wishBlob)).id}catch(err){$('wishErr').textContent='Lưu ảnh chưa được, thử lại nha.';return}}
+  const prev=wishCtx?cfg.wishes.find(x=>x.id===wishCtx):null;
+  const item={photo:ph||'',id:wishCtx||uid('w'),name:n.slice(0,80),price:parseAmt($('w-price').value),prio:wishPrio,note:$('w-note').value.trim().slice(0,200),added:wishCtx?(cfg.wishes.find(x=>x.id===wishCtx)||{}).added||today():today(),done:''};
   const ws=wishCtx?cfg.wishes.map(x=>x.id===wishCtx?item:x):[...cfg.wishes,item];
-  if(await saveCfgPatch({wishes:ws},wishCtx?'Đã sửa ✏️':'Đã thêm vào danh sách mong muốn 🛍️')){closeWish();rSet(true)}
+  if(await saveCfgPatch({wishes:ws},wishCtx?'Đã sửa ✏️':'Đã thêm vào danh sách mong muốn 🛍️')){if(prev&&prev.photo&&prev.photo!==ph&&assets)assets.delete(prev.photo).catch(()=>{});closeWish();rSet(true);renderAll()}
 }
 async function delWish(id){
   if(!wishDelArm&&!id){wishDelArm=true;$('wishDel').textContent='Bấm lần nữa để xóa';return}
@@ -1689,6 +1745,7 @@ async function restore(){
 
 /* ---------- Events ---------- */
 document.addEventListener('click',e=>{
+  if(!e.target.closest('button')){const wc=e.target.closest('.wc');if(wc){openWish(wc.dataset.wishEdit);return}}
   const t=e.target.closest('button');if(!t)return;
   const ds=t.dataset;
   if(t.closest('#ovInfo')&&(ds.pre||ds.debt||ds.adj||ds.id||ds.go))closeInfo();
@@ -1771,6 +1828,8 @@ document.addEventListener('click',e=>{
     case 'bookAdd':openName(null);break;
     case 'wishClose':closeWish();break;
     case 'wishDel':delWish(null);break;
+    case 'wRead':readWishPrice();break;
+    case 'wRm':setWishPhoto(null,'');$('wCam').value='';$('wPick').value='';break;
     case 'instClose':closeInst();break;
     case 'instDel':delInst();break;
     case 'nameClose':closeName();break;
@@ -1783,6 +1842,8 @@ $('adjForm').addEventListener('submit',saveAdj);
 $('debtForm').addEventListener('submit',saveDebt);
 $('nameForm').addEventListener('submit',saveName);
 $('wishForm').addEventListener('submit',saveWish);
+$('wCam').addEventListener('change',onWishFile);$('wPick').addEventListener('change',onWishFile);
+document.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.classList&&e.target.classList.contains('wc')){e.preventDefault();openWish(e.target.dataset.wishEdit)}});
 $('instForm').addEventListener('submit',saveInst);
 $('ovWish').addEventListener('click',e=>{if(e.target===$('ovWish'))closeWish()});
 $('ovInst').addEventListener('click',e=>{if(e.target===$('ovInst'))closeInst()});
