@@ -69,6 +69,6 @@ window.__STANDALONE = true;
   };
   const user = { id: async () => 'me', isOwner: async () => true, canEdit: async () => true, can: async () => true };
   window.claude = { use: async n => n === 'db' ? db : n === 'user' ? user : n === 'assets' ? assets : null };
-  if ('serviceWorker' in navigator) addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
+  if ('serviceWorker' in navigator) addEventListener('load', () => navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(r => r.update()).catch(() => {}));
   try { navigator.storage && navigator.storage.persist && navigator.storage.persist(); } catch (e) {}
 })();

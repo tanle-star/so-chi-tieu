@@ -1,5 +1,5 @@
 // Sổ chi tiêu – chạy offline: giữ sẵn mọi file của app trong máy.
-const V = 'so-chi-tieu-202612191311';
+const V = 'so-chi-tieu-202612191327';
 const SHELL = ['./', 'index.html', 'local-shim.js', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png',
   'tess/tesseract.min.js', 'tess/worker.min.js', 'tess/worker-wrap.js', 'tess/tesseract-core-simd-lstm.wasm.js',
   'tess/tesseract-core-lstm.wasm.js', 'tess/vie.b64.txt'];
@@ -29,7 +29,7 @@ self.addEventListener('fetch', e => {
   if (u.origin === location.origin) {
     const isPage = e.request.mode === 'navigate' || u.pathname.endsWith('/') || u.pathname.endsWith('index.html');
     if (isPage) {
-      e.respondWith(fetch(e.request).then(r => { const cp = r.clone(); caches.open(V).then(c => c.put('index.html', cp)); return r; })
+      e.respondWith(fetch(e.request, { cache: 'no-cache' }).then(r => { const cp = r.clone(); caches.open(V).then(c => c.put('index.html', cp)); return r; })
         .catch(() => caches.match('index.html')));
     } else {
       e.respondWith(caches.match(e.request).then(m => m || fetch(e.request).then(r => { if (r.ok) { const cp = r.clone(); caches.open(V).then(c => c.put(e.request, cp)); } return r; })));
