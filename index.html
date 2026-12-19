@@ -56,9 +56,12 @@ body:not([data-view=home]) .hrow{display:none}
 .htiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(96px,1fr));gap:8px;margin-top:10px}
 .htiles.g2{grid-template-columns:repeat(2,minmax(0,1fr))}
 body:not([data-view=home]) .htiles{display:none}
-.books{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:4px;background:var(--soft);border-radius:14px;padding:4px;margin-bottom:12px}
-.books button{border:0;background:none;border-radius:11px;min-height:40px;font-size:14px;font-weight:600;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:0 8px}
+.bscroll{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none;flex:1;min-width:0}
+.books{display:flex;gap:4px;background:var(--soft);border-radius:14px;padding:4px;margin-bottom:12px}
+.books button{flex:1 0 auto;max-width:75%;border:0;background:none;border-radius:11px;min-height:40px;font-size:14px;font-weight:600;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:0 8px}
 .books button[aria-pressed=true]{background:var(--acc);color:var(--onacc)}
+.books .bi{flex:0 0 40px;padding:0;font-size:16px;color:var(--ink)}
+.books .bi.add{font-size:22px;font-weight:400}
 body.inhold .lbl{color:var(--acc);font-weight:600}
 .ht{background:var(--card);border-radius:14px;padding:8px 10px;display:grid;gap:1px;min-width:0;align-content:start}
 .ht span{font-size:12.5px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -428,6 +431,16 @@ textarea.inp{min-height:90px;resize:vertical;font-size:14px}
     <div id="infoBody"></div>
   </div>
 </div>
+<div class="ov" id="ovName" hidden>
+  <form class="sheet" id="nameForm" role="dialog" aria-modal="true" aria-labelledby="nameTitle">
+    <div class="grab"></div>
+    <div class="sh"><h2 id="nameTitle">Mở sổ mới</h2><button type="button" class="close" id="nameClose" aria-label="Đóng">✕</button></div>
+    <div class="field"><label for="nm-name">Tên sổ</label><input class="inp" id="nm-name" maxlength="40" placeholder="Vd: Quỹ lớp, Quỹ CLB…" autocomplete="off"></div>
+    <div class="field" id="nmOpenRow"><label for="nm-open">Quỹ đang có bao nhiêu lúc bắt đầu</label><input class="inp num" id="nm-open" inputmode="decimal" placeholder="0" autocomplete="off"></div>
+    <div class="err" id="nameErr" role="alert"></div>
+    <div class="foot"><button type="button" class="btn red" id="nameDel" hidden>Xóa sổ</button><button type="submit" class="btn acc main" id="nameSave">Mở sổ</button></div>
+  </form>
+</div>
 <div class="toast" id="toast" hidden></div>
 
 <script>
@@ -659,8 +672,9 @@ function rHeader(){
   const c=calc();
   $('cash').textContent=fmt(book?holdBal(book):c.total);
   $('books').hidden=!cfg.holds.length;
-  $('books').innerHTML=cfg.holds.length?`<button type="button" data-book="" aria-pressed="${!book}">🙋 Sổ của mình</button>`+cfg.holds.map(x=>`<button type="button" data-book="${esc(x.id)}" aria-pressed="${book===x.id}">🤝 ${esc(x.name)}</button>`).join(''):'';
+  $('books').innerHTML=cfg.holds.length?`<div class="bscroll"><button type="button" data-book="" aria-pressed="${!book}">🙋 Sổ của mình</button>`+cfg.holds.map(x=>`<button type="button" data-book="${esc(x.id)}" aria-pressed="${book===x.id}">🤝 ${esc(x.name)}</button>`).join('')+`</div>`+(book?`<button type="button" class="bi" data-rename="${esc(book)}" aria-label="Đổi tên sổ ${esc(holdName(book))}" title="Đổi tên sổ">✏️</button>`:'')+`<button type="button" class="bi add" id="bookAdd" aria-label="Mở thêm sổ mới" title="Mở thêm sổ">+</button>`:'';
   document.body.classList.toggle('inhold',!!book);
+  {const on=$('books').querySelector('[aria-pressed=true]');if(on)on.scrollIntoView({block:'nearest',inline:'nearest'});}
   $('lblMain').textContent=book?'Quỹ '+holdName(book)+' đang có':'Tiền của mình (tiền mặt + ngân hàng)';
   {const n=new Date();$('todayLbl').textContent=WD[n.getDay()]+', '+pad(n.getDate())+'/'+pad(n.getMonth()+1)+'/'+n.getFullYear();}
   const accs=[...cfg.accounts.map(a=>[a.name,c.mine[a.id]||0]),...Object.keys(c.bal).filter(k=>!cfg.accounts.some(a=>a.id===k)&&Math.round(c.bal[k])!==0).map(k=>['Ví đã xóa',c.bal[k]])];
@@ -1408,6 +1422,35 @@ function holdReport(id){
   const txt=[`BÁO CÁO QUỸ ${x.name.toUpperCase()} - ${mLabel(month).toUpperCase()}`,'',`Tồn đầu tháng: ${nf.format(ton)} đ`,'',`THU (${thu.length} khoản):`,...(thu.length?thu.map(line):['- Không có']),`Tổng thu: ${nf.format(tThu)} đ`,'',`CHI (${chi.length} khoản):`,...(chi.length?chi.map(line):['- Không có']),`Tổng chi: ${nf.format(tChi)} đ`,'',`Tồn cuối tháng: ${nf.format(ton+tThu-tChi)} đ`].join('\n');
   copyText(txt,'Đã chép báo cáo, dán vào Zalo hay Word là xong 📋');
 }
+let nameCtx=null,nameDelArm=false;
+function openName(id){
+  nameCtx=id||null;nameDelArm=false;const x=id?cfg.holds.find(h=>h.id===id):null;
+  $('nameTitle').textContent=x?'Sửa sổ':'Mở sổ mới';
+  $('nm-name').value=x?x.name:'';$('nm-open').value=x&&x.open?nf.format(x.open):'';
+  $('nameSave').textContent=x?'Lưu':'Mở sổ';$('nameErr').textContent='';
+  const used=x&&allTxs.some(t=>t.owner===x.id);
+  $('nameDel').hidden=!x||used;$('nameDel').textContent='Xóa sổ';
+  $('ovName').hidden=false;document.body.style.overflow='hidden';
+  setTimeout(()=>$('nm-name').focus(),50);
+}
+function closeName(){$('ovName').hidden=true;document.body.style.overflow=''}
+async function saveName(e){
+  e&&e.preventDefault();
+  const n=$('nm-name').value.trim().slice(0,40);if(!n){$('nameErr').textContent='Nhập tên sổ nha.';return}
+  const open=parseAmt($('nm-open').value);
+  if(nameCtx){
+    const hs=cfg.holds.map(h=>h.id===nameCtx?{...h,name:n,open}:h);
+    if(await saveCfgPatch({holds:hs},'Đã lưu ✏️')){closeName();renderAll()}
+  }else{
+    const id=uid('h');
+    if(await saveCfgPatch({holds:[...cfg.holds,{id,name:n,open,acc:''}]},'Đã mở sổ '+n+' 📒')){book=id;try{localStorage.setItem('sct-book',book)}catch(e){}closeName();resetEntry();renderAll()}
+  }
+}
+async function delBook(){
+  if(!nameCtx)return;
+  if(!nameDelArm){nameDelArm=true;$('nameDel').textContent='Bấm lần nữa để xóa';return}
+  if(await saveCfgPatch({holds:cfg.holds.filter(h=>h.id!==nameCtx)},'Đã xóa sổ')){book='';try{localStorage.setItem('sct-book','')}catch(e){}closeName();resetEntry();renderAll()}
+}
 function closeInfo(){$('ovInfo').hidden=true;document.body.style.overflow=''}
 let debtCtx=null;
 function openDebt(person,side){
@@ -1543,6 +1586,7 @@ document.addEventListener('click',e=>{
   if(ds.holdrep){holdReport(ds.holdrep);return}
   if(ds.own!==undefined&&t.closest('#ownChips')){owner=ds.own;rOwn();return}
   if(ds.tile){openInfo(ds.tile);return}
+  if(ds.rename){openName(ds.rename);return}
   if(ds.book!==undefined&&t.closest('#books')){book=ds.book;try{localStorage.setItem('sct-book',book)}catch(e){}selDay=null;resetEntry();renderAll();toast(book?'Đang ở sổ '+holdName(book)+' 🤝':'Về sổ của mình 🙋');return}
   if(ds.v){go(ds.v);return}
   if(ds.go){go(ds.go);return}
@@ -1608,19 +1652,24 @@ document.addEventListener('click',e=>{
     case 'adjClose':closeAdj();break;
     case 'debtClose':closeDebt();break;
     case 'infoClose':closeInfo();break;
+    case 'bookAdd':openName(null);break;
+    case 'nameClose':closeName();break;
+    case 'nameDel':delBook();break;
     case 'undoBtn':if(undoFn){const f=undoFn;undoFn=null;$('toast').hidden=true;f()}break;
   }
 });
 $('sheet').addEventListener('submit',save);
 $('adjForm').addEventListener('submit',saveAdj);
 $('debtForm').addEventListener('submit',saveDebt);
+$('nameForm').addEventListener('submit',saveName);
+$('ovName').addEventListener('click',e=>{if(e.target===$('ovName'))closeName()});
 $('ovDebt').addEventListener('click',e=>{if(e.target===$('ovDebt'))closeDebt()});
 $('ovInfo').addEventListener('click',e=>{if(e.target===$('ovInfo'))closeInfo()});
 $('debt-amt').addEventListener('input',()=>{$('debtHint').textContent=docSo(parseAmt($('debt-amt').value))});
 $('sheet').addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='newCatName'){e.preventDefault();$('newCatOk').click()}if(e.key==='Enter'&&e.target.id==='newHoldName'){e.preventDefault();$('newHoldOk').click()}});
 $('ov').addEventListener('click',e=>{if(e.target===$('ov'))closeSheet()});
 $('ovAdj').addEventListener('click',e=>{if(e.target===$('ovAdj'))closeAdj()});
-document.addEventListener('keydown',e=>{if(e.key==='Escape'){if(!$('ov').hidden)closeSheet();if(!$('ovAdj').hidden)closeAdj();if(!$('ovDebt').hidden)closeDebt();if(!$('ovInfo').hidden)closeInfo()}});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){if(!$('ov').hidden)closeSheet();if(!$('ovAdj').hidden)closeAdj();if(!$('ovDebt').hidden)closeDebt();if(!$('ovInfo').hidden)closeInfo();if(!$('ovName').hidden)closeName()}});
 document.addEventListener('input',e=>{if(e.target.id==='cusColor')applyTheme({...cfg.theme,id:'tuchon',custom:e.target.value});if(e.target.id==='bgColor')applyTheme({...cfg.theme,bg:e.target.value})});
 document.addEventListener('change',e=>{if(e.target.id==='impFile'&&e.target.files[0]){importFile(e.target.files[0]);e.target.value='';return}
   if(e.target.id==='bkDrive'){const on=e.target.checked;saveCfgPatch({backup:{...cfg.backup,drive:on}},null,true).then(ok=>{if(ok&&on)autoBackup(true).then(r=>toast(r?'Đã gửi bản sao lưu lên Google Drive ☁️':'Chưa gửi được lên Drive'));else rSet(true)});return}
