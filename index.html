@@ -428,6 +428,7 @@ const THEMES=[
  {id:'bien',n:'Biển',bg:['#ebf4fb','#0c1520'],soft:['#d8e8f5','#1a2734'],acc:['#1f6fbf','#6eb2f0']},
  {id:'tim',n:'Oải hương',bg:['#f2effb','#14121d'],soft:['#e3ddf6','#242031'],acc:['#6a52c9','#a998f2']},
  {id:'den',n:'Than',bg:['#ececec','#0b0b0c'],soft:['#dedede','#1f1f22'],acc:['#1b1b1d','#e6e6e6']}];
+const BGS=[['','Theo máy'],['#ffffff','Trắng'],['#f2f3f5','Xám nhạt'],['#fbf6ec','Kem'],['#fdf0f3','Hồng nhạt'],['#eef6fb','Xanh nhạt'],['#0e1316','Đen'],['#0f1c2b','Xanh đêm']];
 const hex2=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16));
 const mix=(a,b,t)=>{const x=hex2(a),y=hex2(b);return '#'+x.map((v,i)=>Math.round(v*(1-t)+y[i]*t).toString(16).padStart(2,'0')).join('')};
 function themeOf(th){
@@ -439,11 +440,20 @@ function applyTheme(th){
   r.setProperty('--bg',`light-dark(${t.bg[0]},${t.bg[1]})`);
   r.setProperty('--soft',`light-dark(${t.soft[0]},${t.soft[1]})`);
   r.setProperty('--acc',`light-dark(${t.acc[0]},${t.acc[1]})`);
+  const bg=th&&/^#[0-9a-f]{6}$/i.test(th.bg||'')?th.bg:'';
+  if(bg){
+    const [R,G,B]=hex2(bg),lum=(0.2126*R+0.7152*G+0.0722*B)/255,dark=lum<0.5;
+    r.colorScheme=dark?'dark':'light';
+    r.setProperty('--bg',bg);
+    r.setProperty('--card',dark?mix(bg,'#ffffff',.07):mix(bg,'#ffffff',.75));
+    r.setProperty('--soft',dark?mix(bg,'#ffffff',.13):mix(bg,'#000000',.06));
+    r.setProperty('--line',dark?mix(bg,'#ffffff',.16):mix(bg,'#000000',.09));
+  }else{r.colorScheme='';for(const p of ['--card','--line'])r.removeProperty(p)}
   try{localStorage.setItem('sct-theme',JSON.stringify(th||{}))}catch(e){}
 }
 try{applyTheme(JSON.parse(localStorage.getItem('sct-theme')||'null'))}catch(e){}
 
-const DEF={monthBudget:0,budgets:{},theme:{id:'macdinh',custom:''},customCats:{chi:[],thu:[]},
+const DEF={monthBudget:0,budgets:{},theme:{id:'macdinh',custom:'',bg:''},customCats:{chi:[],thu:[]},
   accounts:[{id:'tienmat',name:'Tiền mặt'},{id:'nganhang',name:'Ngân hàng'}],openings:{},
   funds:[{id:'khancap',name:'Quỹ khẩn cấp',goal:0,deadline:''},{id:'tichluy',name:'Tích lũy',goal:0,deadline:''}],
   recurring:[],recurDone:{},quick:[],quiet:[],backup:{freq:'tuan',last:'',list:[],drive:false,driveList:[]}};
@@ -457,7 +467,7 @@ function normCfg(c){
   if(!c)return o;
   o.monthBudget=+c.monthBudget||0;
   if(obj(c.budgets))for(const k in c.budgets)if(+c.budgets[k]>0)o.budgets[k]=+c.budgets[k];
-  if(obj(c.theme))o.theme={id:String(c.theme.id||'macdinh'),custom:/^#[0-9a-f]{6}$/i.test(c.theme.custom||'')?c.theme.custom:''};
+  if(obj(c.theme))o.theme={id:String(c.theme.id||'macdinh'),custom:/^#[0-9a-f]{6}$/i.test(c.theme.custom||'')?c.theme.custom:'',bg:/^#[0-9a-f]{6}$/i.test(c.theme.bg||'')?c.theme.bg:''};
   if(obj(c.customCats))for(const k of ['chi','thu'])if(Array.isArray(c.customCats[k]))o.customCats[k]=c.customCats[k].filter(x=>Array.isArray(x)&&x[0]&&x[1]).map(x=>[String(x[0]),String(x[1]).slice(0,30)]);
   if(Array.isArray(c.accounts)&&c.accounts.some(a=>a&&a.id))o.accounts=c.accounts.filter(a=>a&&a.id).map(a=>({id:String(a.id),name:String(a.name||'Ví').slice(0,30)}));
   if(obj(c.openings)){for(const k in c.openings)o.openings[k]=+c.openings[k]||0}
@@ -754,6 +764,9 @@ function rSet(force){
   $('setBody').innerHTML=`
   <h3 class="sec">Màu giao diện</h3>
   <div class="card"><div class="sw">${THEMES.map(t=>`<button type="button" class="swb" data-theme-id="${t.id}" aria-pressed="${(th.id||'macdinh')===t.id}"><span style="background:linear-gradient(135deg,${t.bg[0]} 0 50%,${t.acc[0]} 50% 100%)"></span>${t.n}</button>`).join('')}<label class="swb cus" aria-pressed="${th.id==='tuchon'}"><span style="background:conic-gradient(#e0352b,#f4b400,#3aa757,#1f6fbf,#6a52c9,#e0352b)"></span>Tự chọn<input type="color" id="cusColor" value="${esc(cus)}" aria-label="Tự chọn màu"></label></div></div>
+  <h3 class="sec">Màu nền</h3>
+  <div class="card"><div class="sw">${BGS.map(([c,n])=>`<button type="button" class="swb" data-bg-id="${c}" aria-pressed="${(cfg.theme.bg||'')===c}"><span style="background:${c||'linear-gradient(135deg,#f5f6f7 0 50%,#0e1316 50% 100%)'}"></span>${n}</button>`).join('')}<label class="swb cus" aria-pressed="${!!cfg.theme.bg&&!BGS.some(b=>b[0]===cfg.theme.bg)}"><span style="background:conic-gradient(#fdf0f3,#fbf6ec,#eef6fb,#0f1c2b,#fdf0f3)"></span>Tự chọn<input type="color" id="bgColor" value="${esc(cfg.theme.bg||'#f5f6f7')}" aria-label="Tự chọn màu nền"></label></div>
+  <p class="mut" style="margin:10px 0 0">"Theo máy" sẽ tự sáng hoặc tối theo chế độ của điện thoại.</p></div>
 
   <h3 class="sec">Ví tiền <span class="mut">· số dư lúc bắt đầu</span></h3>
   <div class="card"><div id="accRows">${cfg.accounts.map(a=>accRow(a,accUsed(a.id)||cfg.accounts.length<2)).join('')}</div>
@@ -1407,7 +1420,8 @@ document.addEventListener('click',e=>{
   if(t.hasAttribute('data-rma')){t.closest('.rowx').remove();return}
   if(ds.rmrec){saveCfgPatch({recurring:cfg.recurring.filter(r=>r.id!==ds.rmrec)},'Đã xóa khoản định kỳ').then(()=>rSet(true));return}
   if(ds.rmqk){saveCfgPatch({quick:cfg.quick.filter(q=>q.id!==ds.rmqk)},'Đã xóa nút').then(()=>{rSet(true);renderAll()});return}
-  if(ds.themeId){const th={id:ds.themeId,custom:''};applyTheme(th);saveCfgPatch({theme:th},'Đã đổi màu').then(()=>rSet(true));return}
+  if(ds.bgId!==undefined){const th={...cfg.theme,bg:ds.bgId};applyTheme(th);saveCfgPatch({theme:th},'Đã đổi màu nền 🎨').then(()=>{applyTheme(cfg.theme);rSet(true)});return}
+  if(ds.themeId){const th={...cfg.theme,id:ds.themeId,custom:''};applyTheme(th);saveCfgPatch({theme:th},'Đã đổi màu').then(()=>rSet(true));return}
   if(ds.rmcat){const [k,id]=ds.rmcat.split(':');const cc={...cfg.customCats,[k]:cfg.customCats[k].filter(x=>x[0]!==id)};saveCfgPatch({customCats:cc},'Đã xóa mục').then(()=>{rSet(true);renderAll()});return}
   switch(t.id){
     case 'addBtn':openSheet(null);break;
@@ -1451,10 +1465,11 @@ $('sheet').addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='new
 $('ov').addEventListener('click',e=>{if(e.target===$('ov'))closeSheet()});
 $('ovAdj').addEventListener('click',e=>{if(e.target===$('ovAdj'))closeAdj()});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'){if(!$('ov').hidden)closeSheet();if(!$('ovAdj').hidden)closeAdj();if(!$('ovDebt').hidden)closeDebt()}});
-document.addEventListener('input',e=>{if(e.target.id==='cusColor')applyTheme({id:'tuchon',custom:e.target.value})});
+document.addEventListener('input',e=>{if(e.target.id==='cusColor')applyTheme({...cfg.theme,id:'tuchon',custom:e.target.value});if(e.target.id==='bgColor')applyTheme({...cfg.theme,bg:e.target.value})});
 document.addEventListener('change',e=>{if(e.target.id==='impFile'&&e.target.files[0]){importFile(e.target.files[0]);e.target.value='';return}
   if(e.target.id==='bkDrive'){const on=e.target.checked;saveCfgPatch({backup:{...cfg.backup,drive:on}},null,true).then(ok=>{if(ok&&on)autoBackup(true).then(r=>toast(r?'Đã gửi bản sao lưu lên Google Drive ☁️':'Chưa gửi được lên Drive'));else rSet(true)});return}
-  if(e.target.id==='cusColor')saveCfgPatch({theme:{id:'tuchon',custom:e.target.value}},'Đã đổi màu').then(()=>rSet(true))});
+  if(e.target.id==='bgColor'){saveCfgPatch({theme:{...cfg.theme,bg:e.target.value}},'Đã đổi màu nền 🎨').then(()=>{applyTheme(cfg.theme);rSet(true)});return}
+  if(e.target.id==='cusColor')saveCfgPatch({theme:{...cfg.theme,id:'tuchon',custom:e.target.value}},'Đã đổi màu').then(()=>rSet(true))});
 $('fCam').addEventListener('change',onFile);
 $('m-date').addEventListener('change',()=>{$('f-date').value=$('m-date').value||today();syncMeta()});
 $('f-note').addEventListener('input',()=>syncMeta());
