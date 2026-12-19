@@ -436,7 +436,7 @@ textarea.inp{min-height:90px;resize:vertical;font-size:14px}
     <div class="grab"></div>
     <div class="sh"><h2 id="nameTitle">Mở sổ mới</h2><button type="button" class="close" id="nameClose" aria-label="Đóng">✕</button></div>
     <div class="field"><label for="nm-name">Tên sổ</label><input class="inp" id="nm-name" maxlength="40" placeholder="Vd: Quỹ lớp, Quỹ CLB…" autocomplete="off"></div>
-    <div class="field" id="nmOpenRow"><label for="nm-open">Quỹ đang có bao nhiêu lúc bắt đầu</label><input class="inp num" id="nm-open" inputmode="decimal" placeholder="0" autocomplete="off"></div>
+    <div class="field" id="nmOpenRow"><label>Số dư lúc bắt đầu của sổ này</label><div id="nmOpens"></div><input type="hidden" id="nm-open"><input class="inp num" id="nm-open" inputmode="decimal" placeholder="0" autocomplete="off"></div>
     <div class="err" id="nameErr" role="alert"></div>
     <div class="foot"><button type="button" class="btn red" id="nameDel" hidden>Xóa sổ</button><button type="submit" class="btn acc main" id="nameSave">Mở sổ</button></div>
   </form>
@@ -551,7 +551,7 @@ function normCfg(c){
   if(Array.isArray(c.wishes))o.wishes=c.wishes.filter(w=>w&&w.id&&w.name).map(w=>({id:String(w.id),name:String(w.name).slice(0,80),price:+w.price||0,prio:w.prio==='can'?'can':'muon',note:String(w.note||'').slice(0,200),added:String(w.added||''),done:String(w.done||'')}));
   if(Array.isArray(c.insts))o.insts=c.insts.filter(x=>x&&x.id&&x.name&&+x.amount>0).map(x=>({id:String(x.id),name:String(x.name).slice(0,60),amount:+x.amount,day:Math.min(31,Math.max(1,+x.day||1)),total:Math.max(1,+x.total||1),paid:Math.max(0,+x.paid||0),acc:String(x.acc||'nganhang')}));
   if(obj(c.instDone))for(const k in c.instDone)o.instDone[k]=String(c.instDone[k]);
-  if(Array.isArray(c.holds))o.holds=c.holds.filter(h=>h&&h.id&&h.name).map(h=>({id:String(h.id),name:String(h.name).slice(0,40),open:+h.open||0,acc:String(h.acc||'nganhang')}));
+  if(Array.isArray(c.holds))o.holds=c.holds.filter(h=>h&&h.id&&h.name).map(h=>({openings:obj(h.openings)?Object.fromEntries(Object.entries(h.openings).map(([k,v])=>[k,+v||0])):undefined,id:String(h.id),name:String(h.name).slice(0,40),open:+h.open||0,acc:String(h.acc||'nganhang')}));
   if(Array.isArray(c.quiet))o.quiet=c.quiet.filter(d=>/^\d{4}-\d{2}-\d{2}$/.test(d)).slice(-60);
   return o;
 }
@@ -563,9 +563,10 @@ const fundName=id=>(cfg.funds.find(f=>f.id===id)||{name:'Quỹ đã xóa'}).name
 const accName=id=>(cfg.accounts.find(a=>a.id===id)||{name:'Ví đã xóa'}).name;
 const accOf=t=>t.acc||'tienmat';
 const holdName=id=>(cfg.holds.find(h=>h.id===id)||{name:'Giữ hộ (đã xóa)'}).name;
-const isHold=t=>!!t.owner&&(t.kind==='chi'||t.kind==='thu');
+const isHold=t=>!!t.owner;
 let allTxs=[],book='';try{book=localStorage.getItem('sct-book')||''}catch(e){}
-const bookOf=t=>isHold(t)?t.owner:'';
+const bookOf=t=>t.owner||'';
+const bookOpen=id=>{const h=cfg.holds.find(x=>x.id===id);if(!h)return {};if(h.openings&&typeof h.openings==='object')return h.openings;return {[h.acc&&cfg.accounts.some(a=>a.id===h.acc)?h.acc:(cfg.accounts.find(a=>a.id==='nganhang')||cfg.accounts[0]).id]:h.open||0}};
 function applyBook(){if(book&&cfg.holds.length&&!cfg.holds.some(h=>h.id===book))book='';txs=allTxs.filter(t=>bookOf(t)===book)}
 function holdBal(id){const x=cfg.holds.find(h=>h.id===id);let v=x?x.open:0;for(const t of allTxs)if(isHold(t)&&t.owner===id)v+=KIND[t.kind].s*(+t.amount||0);return v}
 const status=t=>{$('status').textContent=t};
@@ -634,7 +635,7 @@ async function saveCfgPatch(patch,msg,silent){
   catch(e){cfg=prev;if(!silent)toast(netOk?'Lưu chưa được, thử lại nha':'Đang mất mạng, phần cài đặt cần có mạng mới lưu được');return false}
 }
 function calc(){
-  const bal={};for(const a of cfg.accounts)bal[a.id]=+cfg.openings[a.id]||0;
+  const ops=book?bookOpen(book):cfg.openings;const bal={};for(const a of cfg.accounts)bal[a.id]=+ops[a.id]||0;
   const fund={},lent={},owe={},lentAcc={},holdAcc={},holdTot={},holdBy={};
   const addH=(id,ac,d)=>{holdAcc[ac]=(holdAcc[ac]||0)+d;holdTot[id]=(holdTot[id]||0)+d;const b=holdBy[id]||(holdBy[id]={});b[ac]=(b[ac]||0)+d};
 
@@ -698,24 +699,18 @@ function txRow(t,withDate){
 
 function rHeader(){
   const c=calc();
-  $('cash').textContent=fmt(book?holdBal(book):c.total);
+  $('cash').textContent=fmt(c.total);
   $('books').hidden=false;
   $('books').innerHTML=true?`<div class="bscroll"><button type="button" data-book="" aria-pressed="${!book}">🙋 Sổ của mình</button>`+cfg.holds.map(x=>`<button type="button" data-book="${esc(x.id)}" aria-pressed="${book===x.id}">🤝 ${esc(x.name)}</button>`).join('')+`</div>`+(book?`<button type="button" class="bi" data-rename="${esc(book)}" aria-label="Đổi tên sổ ${esc(holdName(book))}" title="Đổi tên sổ">✏️</button>`:'')+`<button type="button" class="bi add" id="bookAdd" aria-label="Mở thêm sổ mới" title="Mở thêm sổ">+</button>`:'';
   document.body.classList.toggle('inhold',!!book);
   {const on=$('books').querySelector('[aria-pressed=true]');if(on)on.scrollIntoView({block:'nearest',inline:'nearest'});}
-  $('lblMain').textContent=book?'Quỹ '+holdName(book)+' đang có':'Tiền của mình (tiền mặt + ngân hàng)';
+  $('lblMain').textContent=book?'Tiền của sổ '+holdName(book)+' (tiền mặt + ngân hàng)':'Tiền của mình (tiền mặt + ngân hàng)';
   {const n=new Date();$('todayLbl').textContent=WD[n.getDay()]+', '+pad(n.getDate())+'/'+pad(n.getMonth()+1)+'/'+n.getFullYear();}
   const accs=[...cfg.accounts.map(a=>[a.name,c.mine[a.id]||0]),...Object.keys(c.bal).filter(k=>!cfg.accounts.some(a=>a.id===k)&&Math.round(c.bal[k])!==0).map(k=>['Ví đã xóa',c.bal[k]])];
   $('accline').innerHTML=accs.length>1?accs.map(([n,v])=>`<span>${esc(n)} <b class="num ${v<0?'neg':''}">${esc(fmt(v))}</b></span>`).join(''):'';
   const fu=Object.values(c.fund).reduce((a,b)=>a+b,0),le=Object.values(c.lent).filter(v=>v>0).reduce((a,b)=>a+b,0),ow=Object.values(c.owe).filter(v=>v>0).reduce((a,b)=>a+b,0);
   {const fc=v=>{const a=Math.abs(Math.round(v)),sg=v<0?'−':'';if(a>=1e6){let t=(a/1e6).toFixed(a>=1e8?0:2).replace(/\.?0+$/,'').replace('.',',');return sg+t+'tr'}return sg+nf.format(a)};
    const ic=n=>/mặt/i.test(n)?'💵 ':/ngân hàng|bank|thẻ/i.test(n)?'🏦 ':'👛 ';
-   if(book){
-     const v=holdBal(book),s=mStats(month);
-     $('htiles').classList.remove('g2');
-     $('htiles').innerHTML=`<button type="button" class="ht" data-tile="hold"><span>🤝 Quỹ có ›</span><b class="num ${v<0?'r':'g'}">${esc(fc(v))}${Math.abs(v)>=1e6?'':'<small>đ</small>'}</b></button><div class="ht"><span>Thu ${esc(('T'+(+month.slice(5))))}</span><b class="num">${esc(fc(s.thu))}${s.thu>=1e6?'':'<small>đ</small>'}</b></div><div class="ht"><span>Chi ${esc(('T'+(+month.slice(5))))}</span><b class="num r">${esc(fc(s.chi))}${s.chi>=1e6?'':'<small>đ</small>'}</b></div>`;
-     $('subline').innerHTML='';$('accline').innerHTML='';$('mLabel').textContent=mLabel(month);return;
-   }
    const tiles=cfg.accounts.map(a=>{const v=c.mine[a.id]||0;
      return `<button type="button" class="ht" data-tile="acc:${esc(a.id)}" aria-label="${esc(a.name)}: ${esc(fmt(v))}. Bấm để xem chi tiết"><span>${ic(a.name)}${esc(a.name)} ›</span><b class="num ${v<0?'r':'g'}">${esc(fc(v))}${Math.abs(v)>=1e6?'':'<small>đ</small>'}</b></button>`});
    if(Math.round(ow))tiles.push(`<button type="button" class="ht" data-tile="owe" aria-label="Đang nợ ${esc(fmt(ow))}. Bấm để xem chi tiết"><span>🔴 Đang nợ ›</span><b class="num r">${esc(fc(ow))}${ow>=1e6?'':'<small>đ</small>'}</b></button>`);
@@ -851,10 +846,10 @@ function rList(){
 }
 
 function rFunds(){
-  if(book){$('fundList').innerHTML=`<p class="empty" style="margin-top:12px">Đang ở sổ <b>${esc(holdName(book))}</b>. Quỹ tích lũy và khoản nợ chỉ có ở <b>Sổ của mình</b>.</p><div class="acts" style="justify-content:center"><button class="btn acc sm" data-holdrep="${esc(book)}">📋 Chép báo cáo ${esc(mLabel(month).toLowerCase())}</button></div>`;$('loanList').innerHTML='';return}
+  if(false){$('fundList').innerHTML=`<p class="empty" style="margin-top:12px">Đang ở sổ <b>${esc(holdName(book))}</b>. Quỹ tích lũy và khoản nợ chỉ có ở <b>Sổ của mình</b>.</p><div class="acts" style="justify-content:center"><button class="btn acc sm" data-holdrep="${esc(book)}">📋 Chép báo cáo ${esc(mLabel(month).toLowerCase())}</button></div>`;$('loanList').innerHTML='';return}
   const c=calc();
   const ids=[...new Set([...cfg.funds.map(f=>f.id),...Object.keys(c.fund).filter(k=>Math.round(c.fund[k])!==0)])];
-  $('fundList').innerHTML=ids.map(id=>{
+  $('fundList').innerHTML=(book?`<div class="card"><b>📒 Sổ ${esc(holdName(book))}</b><div class="acts"><button class="btn acc sm" data-holdrep="${esc(book)}">📋 Chép báo cáo ${esc(mLabel(month).toLowerCase())}</button></div></div>`:'')+ids.map(id=>{
     const f=cfg.funds.find(x=>x.id===id)||{id,name:'Quỹ đã xóa',goal:0,deadline:''};const v=c.fund[id]||0;
     let g='';
     if(f.goal>0){
@@ -910,7 +905,7 @@ function rSet(force){
   <div class="card"><div id="fundRows">${cfg.funds.map(f=>fundRow(f,Math.round(c.fund[f.id]||0)!==0)).join('')}</div>
   <button type="button" class="link" id="addFund">+ Thêm quỹ</button></div>
   <h3 class="sec">Sổ riêng (giữ hộ) <span class="mut">· vd: quỹ chi hội</span></h3>
-  <div class="card"><p class="mut" style="margin:0 0 8px">Mỗi nhóm là một cuốn sổ riêng, chuyển qua lại ở thanh trên cùng. Nhập tên và số tiền quỹ đang có lúc bắt đầu.</p><div id="holdRows">${cfg.holds.map(x=>holdRow(x,allTxs.some(t=>t.owner===x.id))).join('')}</div>
+  <div class="card"><p class="mut" style="margin:0 0 8px">Mỗi sổ có đủ chức năng như sổ của mình nhưng tiền tính riêng. Chuyển qua lại ở thanh trên cùng, bấm ✏️ để sửa tên và số dư đầu.</p><div id="holdRows">${cfg.holds.map(x=>holdRow(x,allTxs.some(t=>t.owner===x.id))).join('')}</div>
   <button type="button" class="link" id="addHold">+ Thêm nhóm giữ hộ</button></div>
   <div class="err" id="setErr"></div>
   <div class="acts"><button type="button" class="btn acc" id="saveSet" style="flex:1">Lưu ví, ngân sách, quỹ và giữ hộ</button></div>
@@ -975,7 +970,7 @@ function instHTML(){
     return `<div class="li"><span class="tm"><b>${esc(x.name)}</b><small class="num">${esc(fmt(x.amount))}/tháng · ngày ${x.day} · đã trả ${x.paid}/${x.total} kỳ${left>0?` · còn ${esc(fmt(left*x.amount))} · xong khoảng T${end.getMonth()+1}/${end.getFullYear()}`:' · ✅ xong'}</small><div class="meter" style="margin:6px 0 0"><i style="width:${x.paid/x.total*100}%"></i></div></span><button type="button" class="x" data-inst-edit="${esc(x.id)}" aria-label="Sửa">✏️</button></div>`}).join('');
 }
 function holdRow(x,used){
-  return `<div class="blk" data-hid="${esc(x.id)}"><input class="inp" aria-label="Tên nhóm giữ hộ" value="${esc(x.name)}" data-k="name" maxlength="40" placeholder="Vd: CHSV Ba Chúc"><div class="rowx"><input class="inp num" aria-label="Số tiền lúc bắt đầu" inputmode="decimal" value="${vIn(x.open)}" placeholder="Đang giữ lúc đầu" data-k="open"><button type="button" class="x" data-rmh aria-label="Xóa" ${used?'disabled title="Đã có giao dịch"':''}>×</button></div></div>`;
+  return `<div class="blk" data-hid="${esc(x.id)}"><input class="inp" aria-label="Tên nhóm giữ hộ" value="${esc(x.name)}" data-k="name" maxlength="40" placeholder="Vd: CHSV Ba Chúc"><div class="rowx"><span class="mut">Số dư đầu: bấm ✏️ trên thanh sổ</span><button type="button" class="x" data-rmh aria-label="Xóa" ${used?'disabled title="Đã có giao dịch"':''}>×</button></div></div>`;
 }
 function fundRow(f,used){
   return `<div class="blk" data-fid="${esc(f.id)}"><input class="inp" aria-label="Tên quỹ" value="${esc(f.name)}" data-k="name" maxlength="40" placeholder="Tên quỹ"><div class="rowx"><input class="inp num" aria-label="Mục tiêu" inputmode="decimal" value="${vIn(f.goal)}" placeholder="Mục tiêu" data-k="goal"><input class="inp" type="date" aria-label="Hạn chót" value="${esc(f.deadline||'')}" data-k="deadline"><button type="button" class="x" data-rmf aria-label="Xóa quỹ" ${used?'disabled title="Quỹ còn tiền, rút hết trước khi xóa"':''}>×</button></div></div>`;
@@ -1216,13 +1211,11 @@ function setKind(k){
   $('subSeg').innerHTML=subs.length<2?'':subs.map(s=>`<button type="button" data-k="${s}" aria-pressed="${s===k}"><b>${KIND[s].l}</b>${KIND[s].ds?`<small>${KIND[s].ds}</small>`:''}</button>`).join('');
   const ct=k==='chi'||k==='thu';
   $('rowOwner').hidden=true;
-  document.querySelectorAll('#gSeg button').forEach(b=>{b.hidden=!!book&&!['chi','thu'].includes(b.dataset.g)});
-  $('gSeg').style.gridTemplateColumns=book?'repeat(2,minmax(0,1fr))':'';
   $('rowCat').hidden=!ct;
   $('rowFund').hidden=g!=='quy';
   $('rowPerson').hidden=g!=='no'&&g!=='dcno';
   $('rowXfer').hidden=k!=='chuyen';
-  $('rowAcc').hidden=!!book||k==='chuyen'||k==='vay'||k==='dcno'||k==='dctang'||k==='dcgiam'||cfg.accounts.length<2;
+  $('rowAcc').hidden=k==='chuyen'||k==='vay'||k==='dcno'||k==='dctang'||k==='dcgiam'||cfg.accounts.length<2;
   $('accLbl').textContent=k==='trano'?'Trả bằng ví':k==='chomuon'?'Đưa từ ví':k==='thuve'?'Nhận vào ví':KIND[k].s>0?'Vào ví':'Từ ví';
   $('f-person').placeholder=k==='vay'||k==='trano'?'Mình nợ ai? (vd: CHSV Ba Chúc)':k==='dcno'?'Người':'Ai mượn tiền mình?';
   $('rowOpts').hidden=!!ed||!ct;
@@ -1361,7 +1354,8 @@ async function save(e){
     if(photoBlob&&!assets&&netOk)throw {message:'Chế độ xem này không lưu được ảnh. Bấm ✕ trên ảnh để lưu không kèm ảnh.'};
     const old=ed?txs.find(t=>t.id===ed):null;
     const body={kind,amount:amt,name:$('f-name').value.trim().slice(0,120),date:$('f-date').value||today(),note:$('f-note').value.trim().slice(0,300),ts:(old&&old.ts)||Date.now()};
-    if(kind==='chi'||kind==='thu'){body.cat=cat;if(owner){body.owner=owner;body.acc='quy-'+owner}}
+    if(kind==='chi'||kind==='thu')body.cat=cat;
+    if(owner)body.owner=owner;
     if(groupOf(kind)==='quy')body.fund=$('f-fund').value;
     if(groupOf(kind)==='no'||kind==='dcno')body.person=$('f-person').value.trim().slice(0,60);
     if(kind==='dcno'&&old){body.side=old.side;body.dir=old.dir}
@@ -1409,7 +1403,7 @@ async function quickAdd(id){
   const q=cfg.quick.find(x=>x.id===id);if(!q)return;
   if(!col){toast('Chưa kết nối dữ liệu');return}
   const tid=col.doc().id;
-  const body={kind:q.kind,amount:q.amount,name:q.name,cat:q.cat,acc:cfg.accounts.some(a=>a.id===q.acc)?q.acc:cfg.accounts[0].id,date:today(),note:'',ts:Date.now()};
+  const body={...(book?{owner:book}:{}),kind:q.kind,amount:q.amount,name:q.name,cat:q.cat,acc:cfg.accounts.some(a=>a.id===q.acc)?q.acc:cfg.accounts[0].id,date:today(),note:'',ts:Date.now()};
   try{const res=await putTx(tid,body);month=curM();renderAll();toast('Đã ghi '+(q.name||catName(q.kind,q.cat))+' '+short(q.amount)+' ⚡'+(res==='queued'?' · chờ mạng':''),()=>delTx(tid).then(()=>{renderAll();toast('Quay xe thành công 🔄')}))}
   catch(e){toast('Ghi chưa được, thử lại nha')}
 }
@@ -1479,12 +1473,12 @@ function openInfo(key){
 function holdReport(id){
   const x=cfg.holds.find(h=>h.id===id);if(!x)return;
   const ms=month+'-01',me=month+'-31';
-  let ton=x.open;const thu=[],chi=[];
-  const list=allTxs.filter(t=>t.owner===id&&isHold(t)).slice().sort((a,b)=>(a.date||'').localeCompare(b.date||'')||(+a.ts||0)-(+b.ts||0));
-  for(const t of list){const a=+t.amount||0;if(t.date<ms)ton+=KIND[t.kind].s*a;else if(t.date<=me)(t.kind==='thu'?thu:chi).push(t)}
+  let ton=Object.values(bookOpen(id)).reduce((a,b)=>a+(+b||0),0);const thu=[],chi=[];
+  const list=allTxs.filter(t=>t.owner===id).slice().sort((a,b)=>(a.date||'').localeCompare(b.date||'')||(+a.ts||0)-(+b.ts||0));
+  let other=0;for(const t of list){const a=+t.amount||0,k=KIND[t.kind];if(!k)continue;if(t.date<ms)ton+=k.s*a;else if(t.date<=me){if(t.kind==='thu')thu.push(t);else if(t.kind==='chi')chi.push(t);else other+=k.s*a}}
   const sum=a=>a.reduce((s,t)=>s+(+t.amount||0),0),line=t=>`- ${dm(t.date)}: ${t.name||catName(t.kind,t.cat)}: ${nf.format(+t.amount||0)} đ${t.note?' ('+t.note+')':''}`;
   const tThu=sum(thu),tChi=sum(chi);
-  const txt=[`BÁO CÁO QUỸ ${x.name.toUpperCase()} - ${mLabel(month).toUpperCase()}`,'',`Tồn đầu tháng: ${nf.format(ton)} đ`,'',`THU (${thu.length} khoản):`,...(thu.length?thu.map(line):['- Không có']),`Tổng thu: ${nf.format(tThu)} đ`,'',`CHI (${chi.length} khoản):`,...(chi.length?chi.map(line):['- Không có']),`Tổng chi: ${nf.format(tChi)} đ`,'',`Tồn cuối tháng: ${nf.format(ton+tThu-tChi)} đ`].join('\n');
+  const txt=[`BÁO CÁO QUỸ ${x.name.toUpperCase()} - ${mLabel(month).toUpperCase()}`,'',`Tồn đầu tháng: ${nf.format(ton)} đ`,'',`THU (${thu.length} khoản):`,...(thu.length?thu.map(line):['- Không có']),`Tổng thu: ${nf.format(tThu)} đ`,'',`CHI (${chi.length} khoản):`,...(chi.length?chi.map(line):['- Không có']),`Tổng chi: ${nf.format(tChi)} đ`,'',...(other?[`Khác (vay mượn, quỹ, điều chỉnh): ${other>0?'+':''}${nf.format(other)} đ`,'']:[]),`Tồn cuối tháng: ${nf.format(ton+tThu-tChi+other)} đ`].join('\n');
   copyText(txt,'Đã chép báo cáo, dán vào Zalo hay Word là xong 📋');
 }
 let wishCtx=null,wishPrio='muon',wishDelArm=false,pendingWish=null;
@@ -1540,7 +1534,8 @@ let nameCtx=null,nameDelArm=false;
 function openName(id){
   nameCtx=id||null;nameDelArm=false;const x=id?cfg.holds.find(h=>h.id===id):null;
   $('nameTitle').textContent=x?'Sửa sổ':'Mở sổ mới';
-  $('nm-name').value=x?x.name:'';$('nm-open').value=x&&x.open?nf.format(x.open):'';
+  $('nm-name').value=x?x.name:'';const op=x?bookOpen(x.id):{};
+  $('nmOpens').innerHTML=cfg.accounts.map(a=>`<div class="grid2"><label for="nmo-${esc(a.id)}">${esc(a.name)}</label><input class="inp num" id="nmo-${esc(a.id)}" data-aid="${esc(a.id)}" inputmode="decimal" value="${op[a.id]?esc(nf.format(op[a.id])):''}" placeholder="0"></div>`).join('');
   $('nameSave').textContent=x?'Lưu':'Mở sổ';$('nameErr').textContent='';
   const used=x&&allTxs.some(t=>t.owner===x.id);
   $('nameDel').hidden=!x||used;$('nameDel').textContent='Xóa sổ';
@@ -1551,13 +1546,13 @@ function closeName(){$('ovName').hidden=true;document.body.style.overflow=''}
 async function saveName(e){
   e&&e.preventDefault();
   const n=$('nm-name').value.trim().slice(0,40);if(!n){$('nameErr').textContent='Nhập tên sổ nha.';return}
-  const open=parseAmt($('nm-open').value);
+  const openings={};document.querySelectorAll('#nmOpens input').forEach(i=>{openings[i.dataset.aid]=parseAmt(i.value)});const open=Object.values(openings).reduce((a,b)=>a+b,0);
   if(nameCtx){
-    const hs=cfg.holds.map(h=>h.id===nameCtx?{...h,name:n,open}:h);
+    const hs=cfg.holds.map(h=>h.id===nameCtx?{...h,name:n,open,openings}:h);
     if(await saveCfgPatch({holds:hs},'Đã lưu ✏️')){closeName();renderAll()}
   }else{
     const id=uid('h');
-    if(await saveCfgPatch({holds:[...cfg.holds,{id,name:n,open,acc:''}]},'Đã mở sổ '+n+' 📒')){book=id;try{localStorage.setItem('sct-book',book)}catch(e){}closeName();resetEntry();renderAll()}
+    if(await saveCfgPatch({holds:[...cfg.holds,{id,name:n,open,openings,acc:''}]},'Đã mở sổ '+n+' 📒')){book=id;try{localStorage.setItem('sct-book',book)}catch(e){}closeName();resetEntry();renderAll()}
   }
 }
 async function delBook(){
@@ -1587,7 +1582,7 @@ async function saveDebt(e){
   if(!diff){closeDebt();toast('Số nợ vẫn y vậy, không cần sửa 👌');return}
   if(!col){$('debtErr').textContent='Chưa kết nối dữ liệu.';return}
   try{
-    await putTx(col.doc().id,{kind:'dcno',amount:Math.abs(diff),dir:diff>0?1:-1,side:debtCtx.side,person:debtCtx.person,name:'Sửa số tiền nợ',date:today(),note:'',ts:Date.now()});
+    await putTx(col.doc().id,{...(book?{owner:book}:{}),kind:'dcno',amount:Math.abs(diff),dir:diff>0?1:-1,side:debtCtx.side,person:debtCtx.person,name:'Sửa số tiền nợ',date:today(),note:'',ts:Date.now()});
     closeDebt();renderAll();toast(real===0?'Hết nợ rồi, nhẹ cả người 🎉':'Đã sửa số nợ ✏️');
   }catch(err){$('debtErr').textContent='Lưu chưa được, thử lại nha.'}
 }
@@ -1610,7 +1605,7 @@ async function saveAdj(e){
       if(real===0&&!/^0+$/.test(inp.value.replace(/[\s.,đ]/g,''))){$('adjErr').textContent='Số tiền chưa đúng: '+inp.value;return}
       const diff=Math.round(real-(c.bal[inp.dataset.aid]||0));
       if(!diff)continue;
-      await putTx(col.doc().id,{kind:diff>0?'dctang':'dcgiam',amount:Math.abs(diff),name:'Điều chỉnh số dư',acc:inp.dataset.aid,date:today(),note:'',ts:Date.now()});
+      await putTx(col.doc().id,{...(book?{owner:book}:{}),kind:diff>0?'dctang':'dcgiam',amount:Math.abs(diff),name:'Điều chỉnh số dư',acc:inp.dataset.aid,date:today(),note:'',ts:Date.now()});
       n++;
     }
     closeAdj();toast(n?'Đã chỉnh cho khớp, ví chuẩn từng đồng 🎯':'Khớp từng đồng luôn, xịn 🎯');
@@ -1636,7 +1631,7 @@ async function saveSet(){
     nc.openings[r.dataset.aid]=parseAmt(r.querySelector('[data-k=open]').value);
   });
   if(!nc.accounts.length){$('setErr').textContent='Cần ít nhất một ví.';return}
-  nc.holds=[];document.querySelectorAll('#holdRows .blk').forEach(r=>{const name=r.querySelector('[data-k=name]').value.trim();if(name)nc.holds.push({id:r.dataset.hid,name:name.slice(0,40),open:parseAmt(r.querySelector('[data-k=open]').value),acc:''})});
+  nc.holds=[];document.querySelectorAll('#holdRows .blk').forEach(r=>{const name=r.querySelector('[data-k=name]').value.trim();if(name){const old=cfg.holds.find(h=>h.id===r.dataset.hid)||{};nc.holds.push({...old,id:r.dataset.hid,name:name.slice(0,40),open:old.open||0,acc:old.acc||''})}});
   document.querySelectorAll('#fundRows .blk').forEach(r=>{
     const name=r.querySelector('[data-k=name]').value.trim();
     if(name)nc.funds.push({id:r.dataset.fid,name:name.slice(0,40),goal:parseAmt(r.querySelector('[data-k=goal]').value),deadline:r.querySelector('[data-k=deadline]').value});
